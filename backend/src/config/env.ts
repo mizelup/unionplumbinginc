@@ -1,0 +1,23 @@
+import 'dotenv/config';
+import { z } from 'zod';
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  PORT: z.coerce.number().default(4000),
+  FRONTEND_URL: z.string().url(),
+  DATABASE_URL: z.string().min(1),
+  JWT_ACCESS_SECRET: z.string().min(32),
+  ACCESS_TOKEN_TTL_MIN: z.coerce.number().default(15),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().default(7),
+  BREVO_SMTP_HOST: z.string().default('smtp-relay.brevo.com'),
+  BREVO_SMTP_PORT: z.coerce.number().default(587),
+  BREVO_SMTP_USER: z.string().min(1),
+  BREVO_SMTP_PASS: z.string().min(1),
+  MAIL_FROM_NAME: z.string().min(1),
+  MAIL_FROM_EMAIL: z.string().email(),
+});
+const parsed = schema.safeParse(process.env);
+if (!parsed.success) {
+  console.error('Variables de entorno inválidas:', parsed.error.flatten().fieldErrors);
+  process.exit(1);
+}
+export const env = { ...parsed.data, isProd: parsed.data.NODE_ENV === 'production' };

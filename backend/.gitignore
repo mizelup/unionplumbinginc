@@ -1,0 +1,11 @@
+
+/backend/.public
+/backend/.uploads
+/backend/.env
+node_modules/
+backend/.env
+
+* .env 
+* .uploads
+* .public 
+

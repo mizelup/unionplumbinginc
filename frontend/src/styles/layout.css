@@ -1,0 +1,42 @@
+.app-shell { display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: 100vh; }
+
+.sidebar {
+  background: var(--surface); border-right: 1px solid var(--border); padding: 1rem 0.85rem;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 0.75rem;
+}
+.sidebar__company { border: 1px solid var(--border); border-radius: 12px; padding: 0.6rem; display: grid; place-items: center; }
+.sidebar__company img { height: 64px; width: auto; max-width: 100%; object-fit: contain; }
+.sidebar nav { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; }
+.nav-section { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; color: #9ca3af; padding: 0.9rem 0.75rem 0.35rem; }
+
+.nav-link {
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.75rem; border-radius: 10px;
+  color: #4b5563; text-decoration: none; font-size: 0.9rem; font-weight: 500;
+}
+.nav-link:hover { background: #f3f4f6; }
+.nav-link.active { background: var(--blue-100); color: var(--blue-700); font-weight: 700; }
+
+.sidebar__user { border: 1px solid var(--border); border-radius: 12px; padding: 0.6rem 0.7rem; display: flex; align-items: center; gap: 0.6rem; }
+.sidebar__user-info { flex: 1; min-width: 0; line-height: 1.25; }
+.sidebar__user-info strong { display: block; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar__user-info span { font-size: 0.74rem; color: var(--text-muted); }
+
+.app-main { display: flex; flex-direction: column; min-width: 0; }
+.page { padding: 1.75rem 2rem; width: 100%; max-width: 1400px; }
+
+.topbar { display: none; }
+.sidebar-overlay { display: none; }
+
+@media (max-width: 900px) {
+  .app-shell { grid-template-columns: 1fr; }
+  .sidebar { position: fixed; z-index: 30; width: var(--sidebar-w); transform: translateX(-100%); transition: transform 0.25s; }
+  .sidebar--open { transform: none; box-shadow: var(--shadow-lg); }
+  .sidebar-overlay { display: block; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.4); z-index: 25; }
+  .topbar {
+    display: flex; align-items: center; gap: 0.75rem; height: 60px; padding: 0 1rem;
+    background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10;
+  }
+  .topbar__logo { height: 38px; width: auto; }
+  .page { padding: 1.25rem 1rem; }
+}
