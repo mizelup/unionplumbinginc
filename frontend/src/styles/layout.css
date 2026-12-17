@@ -23,7 +23,7 @@
 .sidebar__user-info span { font-size: 0.74rem; color: var(--text-muted); }
 
 .app-main { display: flex; flex-direction: column; min-width: 0; }
-.page { padding: 1.75rem 2rem; width: 100%; max-width: 1400px; }
+.page { padding: 1.5rem 2rem 3rem; width: 100%; }
 
 .topbar { display: none; }
 .sidebar-overlay { display: none; }

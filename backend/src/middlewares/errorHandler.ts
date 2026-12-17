@@ -16,6 +16,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(400).json({ message: 'JSON inválido' });
     return;
   }
+  
+  if ((err as { name?: string }).name === 'MulterError') {
+    const tooBig = (err as { code?: string }).code === 'LIMIT_FILE_SIZE';
+       res.status(400).json({ message: tooBig ? 'El archivo supera el tamaño permitido' : 'Archivo inválido' });
+    return;
+  }
 
   console.error(err);
   res.status(500).json({ message: 'Error interno del servidor' });
