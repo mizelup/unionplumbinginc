@@ -1,0 +1,27 @@
+a.btn { text-decoration: none; }
+.btn { border-radius: 12px; padding: 0.62rem 1.05rem; }
+.btn--primary { background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); box-shadow: 0 8px 18px -8px rgba(37, 99, 235, 0.6); }
+.btn--primary:hover:not(:disabled) { background: linear-gradient(135deg, #2563eb, #1e40af); transform: translateY(-1px); }
+.btn--light { background: #fff; color: var(--blue-700); }
+.btn--light:hover:not(:disabled) { background: var(--blue-50); }
+.btn--glass { background: rgba(255, 255, 255, 0.16); color: #fff; border-color: rgba(255, 255, 255, 0.35); }
+.btn--glass:hover:not(:disabled) { background: rgba(255, 255, 255, 0.26); }
+.icon-btn { border-radius: 10px; }
+
+.avatar { background: linear-gradient(135deg, #60a5fa, #2563eb); }
+
+.badge { border-radius: 999px; padding: 0.22rem 0.65rem 0.22rem 0.5rem; gap: 0.35rem; }
+.badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+.table-wrap { border-radius: 16px; background: #fff; }
+.table th { background: #f8faff; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.7rem; }
+.table tbody tr { transition: background 0.15s; }
+.table tbody tr:hover { background: #f5f8ff; }
+
+.tabs { border-radius: 16px; padding: 5px; box-shadow: var(--shadow); }
+.tabs__item { border-radius: 12px; transition: background 0.15s, color 0.15s; }
+.tabs__item.active { background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #fff; box-shadow: 0 8px 16px -8px rgba(37, 99, 235, 0.7); }
+
+.modal-backdrop { backdrop-filter: blur(4px); }
+.modal { border-radius: 22px; }
+.group-card, .category-card { box-shadow: var(--shadow); }
