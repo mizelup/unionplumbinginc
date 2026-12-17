@@ -4,6 +4,11 @@ import healthyRoutes from './healthyRoutes';
 import employeeRoutes from './employeeRoutes';
 import groupRoutes from './groupRoutes';
 import truckRoutes from './truckRoutes';
+import categoryRoutes from './categoryRoutes';
+import productRoutes from './productRoutes';
+import customerRoutes from './customerRoutes';
+import dashboardRoutes from './dashboardRoutes';
+import workOrderRoutes from './workOrderRoutes';
 
 const router = Router();
 
@@ -12,5 +17,10 @@ router.use('/auth', authRoutes);
 router.use('/employees', employeeRoutes);
 router.use('/groups', groupRoutes);
 router.use('/trucks', truckRoutes);
+router.use('/categories', categoryRoutes);
+router.use('/products', productRoutes);
+router.use('/customers', customerRoutes);
+router.use('/dashboard', dashboardRoutes);
+router.use('/work-orders', workOrderRoutes);
 
 export default router;

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { authApi } from '../../api/authApi';
 import { ApiError } from '../../api/httpClient';
+import { PasswordInput } from '../../components/ui/PasswordInput';
 
 export default function ResetPasswordView() {
   const [params] = useSearchParams();
@@ -50,12 +51,12 @@ export default function ResetPasswordView() {
       <form onSubmit={onSubmit}>
         <div className="field">
           <label htmlFor="password">Nueva contraseña</label>
-          <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
+          <PasswordInput id="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
           <small>Mínimo 10 caracteres, con mayúscula, minúscula, número y símbolo.</small>
         </div>
         <div className="field">
           <label htmlFor="confirm">Confirmar contraseña</label>
-          <input id="confirm" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required />
+          <PasswordInput id="confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required />
         </div>
         {error && <p className="form-error">{error}</p>}
         {details.map((d) => <p key={d} className="form-error">{d}</p>)}
@@ -66,3 +67,5 @@ export default function ResetPasswordView() {
     </>
   );
 }
+
+

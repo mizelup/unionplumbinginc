@@ -1,0 +1,83 @@
+import { z } from 'zod';
+import { isoDate } from './commonValidators';
+
+export const SERVICE_TYPES = [
+  'electricity', 'boiler', 'plumbing', 'jet_service', 'snake_service', 'construction_bombs', 'gas_city_inspections',
+] as const;
+export const PLUMBING_TYPES = ['boiler', 'interior_drain', 'exterior', 'pressure_interior', 'pressure_exterior'] as const;
+export const MARKS = ['rejected', 'incomplete', 'unpaid', 'paid'] as const;
+export const STATUSES = ['pending', 'in_truck', 'en_route', 'in_progress', 'finished'] as const;
+
+const opt = (max: number) => z.string().trim().max(max).optional();
+
+export const workOrderSchema = z
+  .object({
+    name: z.string().trim().min(2).max(150),
+    description: opt(3000),
+    serviceMode: z.enum(['normal', 'subcontract']),
+    customerId: z.string().uuid().optional(),
+    subCompany: opt(150),
+    subPhone: opt(30),
+    subBy: opt(120),
+    subAddress: opt(250),
+    orderKind: z.enum(['estimate', 'repair']),
+    estimateWorkType: opt(150),
+    serviceType: z.enum(SERVICE_TYPES),
+    plumbingType: z.enum(PLUMBING_TYPES).optional(),
+    scheduledDate: isoDate,
+    startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+    route: z.enum(['01', '02', '03']).optional(),
+    officeOrderBy: opt(120),
+    unionOrderBy: opt(120),
+    management: opt(120),
+    propertyEmergency: z.boolean().default(false),
+    unionEmergency: z.boolean().default(false),
+    unionEmergencyType: z.enum(['after_hours', 'company_covered']).optional(),
+    employeeNote: opt(2000),
+    companyNote: opt(2000),
+    groupId: z.string().uuid().nullable().optional(),
+    materials: z
+      .array(z.object({ productId: z.string().uuid(), quantity: z.number().int().min(1).max(100000) }))
+      .max(60)
+      .default([]),
+  })
+  .superRefine((d, ctx) => {
+    const need = (ok: boolean, path: string, message: string) => {
+      if (!ok) ctx.addIssue({ code: 'custom', path: [path], message });
+    };
+    if (d.serviceMode === 'normal') {
+      need(!!d.customerId, 'customerId', 'Selecciona la propiedad');
+    } else {
+      need(!!d.subCompany, 'subCompany', 'Indica la compañía');
+      need(!!d.subBy, 'subBy', 'Indica quién subcontrata');
+    }
+    if (d.orderKind === 'estimate') need(!!d.estimateWorkType, 'estimateWorkType', 'Indica el tipo de trabajo');
+    if (d.serviceType === 'plumbing') need(!!d.plumbingType, 'plumbingType', 'Selecciona el tipo de plomería');
+    if (d.unionEmergency) need(!!d.unionEmergencyType, 'unionEmergencyType', 'Indica el tipo de emergencia');
+    need(new Set(d.materials.map((m) => m.productId)).size === d.materials.length, 'materials', 'Hay materiales repetidos');
+  });
+
+export type WorkOrderInput = z.infer<typeof workOrderSchema>;
+
+export const groupAssignSchema = z.object({ groupId: z.string().uuid().nullable() });
+
+export const marksSchema = z
+  .object({ marks: z.array(z.enum(MARKS)).max(4) })
+  .refine((d) => !(d.marks.includes('paid') && d.marks.includes('unpaid')), {
+    message: 'Una orden no puede estar pagada y no pagada a la vez',
+    path: ['marks'],
+  });
+
+export const workOrderQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z.enum(STATUSES).optional(),
+  groupId: z.string().uuid().optional(),
+  customerId: z.string().uuid().optional(),
+  serviceType: z.enum(SERVICE_TYPES).optional(),
+  mark: z.enum(MARKS).optional(),
+  unscheduled: z.enum(['true']).optional(),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});

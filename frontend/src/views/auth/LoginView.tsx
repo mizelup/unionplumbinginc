@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { ApiError } from '../../api/httpClient';
+import { PasswordInput } from '../../components/ui/PasswordInput';
 
 export default function LoginView() {
   const { user, login } = useAuth();
@@ -41,7 +42,7 @@ export default function LoginView() {
         </div>
         <div className="field">
           <label htmlFor="password">Contraseña</label>
-          <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+<PasswordInput id="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </div>
         {error && <p className="form-error">{error}</p>}
         <button className="btn btn--primary" disabled={submitting}>
