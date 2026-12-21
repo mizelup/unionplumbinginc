@@ -1,3 +1,4 @@
+import { routeText } from '../../utils/routePlan';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ClipboardList, Plus, Search, Siren } from 'lucide-react';
@@ -14,6 +15,7 @@ import { useResource } from '../../hooks/useResource';
 import { formatDate } from '../../utils/format';
 import { kindLabels, markInfo, orderCode, serviceTypeLabels, statusInfo } from '../../config/workOrders';
 import type { OrderMark, OrderStatus, ServiceType, WorkOrderPage } from '../../types/workOrder';
+
 
 const PAGE_SIZE = 25;
 type StatusFilter = '' | OrderStatus | 'unscheduled' | 'awaiting';
@@ -136,7 +138,7 @@ export default function WorkOrdersView() {
                         </td>
                         <td>
                           <div>{formatDate(o.scheduled_date)}</div>
-                          <div className="cell-sub">{[o.start_time, o.route && `Ruta ${o.route}`].filter(Boolean).join(' · ')}</div>
+                          <div className="cell-sub">{[o.start_time, routeText(o.route, o.route_plan)].filter(Boolean).join(' · ')}</div>
                         </td>
                         <td>{o.group_name ?? (o.status === 'finished' ? '—' : <Badge tone="warning">Sin agendar</Badge>)}</td>
                         <td>

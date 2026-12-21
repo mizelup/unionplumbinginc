@@ -1,10 +1,12 @@
 import type { PoolClient } from 'pg';
 import { pool, withTransaction } from '../config/db';
 import { escapeLike } from '../utils/sql';
+import { InvoiceSync } from './Invoice';
+import { reconcileStock } from './StockReservation';
 
 export const ORDER_COLUMNS = [
   'name', 'description', 'service_mode', 'customer_id', 'sub_company', 'sub_phone', 'sub_by', 'sub_address',
-  'order_kind', 'estimate_work_type', 'service_type', 'plumbing_type', 'scheduled_date', 'start_time', 'route',
+  'order_kind', 'estimate_work_type', 'service_type', 'plumbing_type', 'scheduled_date', 'start_time', 'route', 'route_plan',
   'office_order_by', 'union_order_by', 'management', 'property_emergency', 'union_emergency',
   'union_emergency_type', 'employee_note', 'company_note', 'group_id',
 ] as const;
@@ -39,6 +41,7 @@ export interface WorkOrderRow {
   scheduled_date: string;
   start_time: string | null;
   route: string | null;
+  route_plan: unknown | null;
   office_order_by: string | null;
   union_order_by: string | null;
   management: string | null;
@@ -107,7 +110,7 @@ const SELECT = `
          wo.sub_company, wo.sub_phone, wo.sub_by, wo.sub_address,
          wo.order_kind, wo.estimate_work_type, wo.service_type, wo.plumbing_type,
          to_char(wo.scheduled_date, 'YYYY-MM-DD') AS scheduled_date,
-         to_char(wo.start_time, 'HH24:MI') AS start_time, wo.route,
+         to_char(wo.start_time, 'HH24:MI') AS start_time, wo.route, wo.route_plan,
          wo.office_order_by, wo.union_order_by, wo.management,
          wo.property_emergency, wo.union_emergency, wo.union_emergency_type,
          wo.employee_note, wo.company_note, wo.group_id, g.name AS group_name,
@@ -183,6 +186,38 @@ export const WorkOrderModel = {
     return { rows: list.rows, total: Number(count.rows[0].count) };
   },
 
+
+  async findCalendar(
+    f: { from: string; to: string; groupId?: string; unassigned?: boolean },
+    scopeUserId?: string,
+  ) {
+    const { clause, params } = buildWhere({ from: f.from, to: f.to, groupId: f.groupId }, scopeUserId);
+    const extra = f.unassigned ? ' AND wo.group_id IS NULL' : '';
+    const { rows } = await pool.query(
+      `SELECT wo.id, wo.number, wo.name, wo.order_kind, wo.service_type, wo.status, wo.group_id,
+              g.name AS group_name,
+              to_char(wo.scheduled_date, 'YYYY-MM-DD') AS scheduled_date,
+              to_char(wo.start_time, 'HH24:MI') AS start_time,
+              wo.route, wo.route_plan, wo.property_emergency, wo.union_emergency, wo.estimate_decision,
+              COALESCE(c.property_name, c.contact_name, wo.sub_company) AS place,
+                            COALESCE(c.property_name, c.contact_name, wo.sub_company) AS place,
+              COALESCE((
+                SELECT json_agg(json_build_object('product_id', m.product_id, 'name', p.name, 'quantity', m.quantity) ORDER BY p.name)
+                FROM work_order_materials m JOIN products p ON p.id = m.product_id
+                WHERE m.order_id = wo.id
+              ), '[]'::json) AS materials
+       FROM work_orders wo
+       LEFT JOIN customers c ON c.id = wo.customer_id
+       LEFT JOIN work_groups g ON g.id = wo.group_id
+       ${clause}${extra}
+       ORDER BY wo.scheduled_date, wo.start_time NULLS FIRST, wo.number
+       LIMIT 1500`,
+      params,
+    );
+    return rows;
+  },
+
+
   async stats(scopeUserId?: string) {
     const { clause, params } = buildWhere({}, scopeUserId);
     const { rows } = await pool.query<Record<string, number>>(
@@ -235,7 +270,7 @@ export const WorkOrderModel = {
        FROM work_order_materials m
        JOIN products p ON p.id = m.product_id
        JOIN work_order_materials m2 ON m2.product_id = m.product_id AND m2.order_id <> m.order_id
-       JOIN work_orders o2 ON o2.id = m2.order_id AND o2.is_active AND o2.status <> 'finished'
+           JOIN work_orders o2 ON o2.id = m2.order_id AND o2.is_active
                           AND o2.group_id = $2::uuid AND o2.scheduled_date = $3::date
        WHERE m.order_id = $1::uuid
        ORDER BY p.name, o2.number`,
@@ -252,7 +287,7 @@ export const WorkOrderModel = {
        FROM work_orders o2
        JOIN work_order_materials m2 ON m2.order_id = o2.id
        JOIN products p ON p.id = m2.product_id
-       WHERE o2.is_active AND o2.status <> 'finished'
+             WHERE o2.is_active
          AND o2.group_id = $1::uuid AND o2.scheduled_date = $2::date
          AND m2.product_id = ANY($3::uuid[])
          AND ($4::uuid IS NULL OR o2.id <> $4::uuid)
@@ -292,6 +327,7 @@ export const WorkOrderModel = {
         [...ORDER_COLUMNS.map((k) => d[k]), userId],
       );
       await replaceMaterials(c, rows[0].id, materials);
+        await reconcileStock(c, rows[0].id);
       return rows[0].id;
     });
   },
@@ -317,8 +353,12 @@ export const WorkOrderModel = {
   },
 
   async archive(id: string) {
-    const { rowCount } = await pool.query('UPDATE work_orders SET is_active = false WHERE id = $1::uuid AND is_active', [id]);
-    return (rowCount ?? 0) > 0;
+    return withTransaction(async (c) => {
+      const { rowCount } = await c.query('UPDATE work_orders SET is_active = false WHERE id = $1::uuid AND is_active', [id]);
+      if (!rowCount) return false;
+      await reconcileStock(c, id); // devuelve el material (si la orden ya estaba finalizada, no)
+      return true;
+    });
   },
 
   // ── Flujo de estados (el WHERE status = from evita que dos clics se pisen) ──
@@ -359,6 +399,7 @@ export const WorkOrderModel = {
          VALUES ($1::uuid, 'finish', 'in_progress', 'finished', $2::jsonb, $3::uuid)`,
         [id, JSON.stringify({ entry_time: d.entryTime, exit_time: d.exitTime, price: d.price, price_pending: d.pending }), userId],
       );
+      await InvoiceSync.onFinish(c, id);
       return true;
     });
   },
@@ -399,6 +440,7 @@ export const WorkOrderModel = {
           price_pending: cur.price_pending, new_date: date,
         }), userId],
       );
+        await InvoiceSync.onReopen(c, id);
       return true;
     });
   },
@@ -441,10 +483,10 @@ export const WorkOrderModel = {
       if (decision === 'accepted' && followUp) {
         const ins = await c.query<{ id: string }>(
           `INSERT INTO work_orders (name, description, service_mode, customer_id, sub_company, sub_phone, sub_by,
-              sub_address, order_kind, service_type, plumbing_type, scheduled_date, route, office_order_by,
+              sub_address, order_kind, service_type, plumbing_type, scheduled_date, route, route_plan, office_order_by,
               union_order_by, management, employee_note, company_note, group_id, source_order_id, created_by)
            SELECT left(name, 135) || ' (reparación)', description, service_mode, customer_id, sub_company, sub_phone,
-              sub_by, sub_address, 'repair', service_type, plumbing_type, $2::date, route, office_order_by,
+              sub_by, sub_address, 'repair', service_type, plumbing_type, $2::date, route, route_plan, office_order_by,
               union_order_by, management, employee_note, company_note, $3::uuid, id, $4::uuid
            FROM work_orders WHERE id = $1::uuid
            RETURNING id`,
@@ -455,7 +497,9 @@ export const WorkOrderModel = {
           `INSERT INTO work_order_materials (order_id, product_id, quantity)
            SELECT $2::uuid, product_id, quantity FROM work_order_materials WHERE order_id = $1::uuid`,
           [id, followUpId],
+          
         );
+        await reconcileStock(c, followUpId);
       }
 
       await c.query(

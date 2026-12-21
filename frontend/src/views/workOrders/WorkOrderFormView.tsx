@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { FileVideo, ImageIcon, Paperclip, X, TriangleAlert } from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { FileVideo, ImageIcon, Paperclip, X, TriangleAlert, Map as MapIcon} from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Segmented } from '../../components/ui/Segmented';
 import { groupsApi } from '../../api/groupsApi';
@@ -11,6 +11,9 @@ import { todayISO } from '../../utils/format';
 import { GroupSelect } from './GroupSelect';
 import { MaterialOverlapNotice } from './MaterialOverlapNotice';
 import type { MaterialOverlap } from '../../types/workOrder';
+import { RouteFinderModal } from '../../components/maps/RouteFinderModal';
+import type { RoutePlan } from '../../types/geo';
+import { formatRoutePlan } from '../../utils/routePlan';
 
 import {
   kindLabels, plumbingTypeLabels, routeOptions, serviceTypeLabels, unionEmergencyLabels,
@@ -28,24 +31,24 @@ const MAX_VIDEO = 50 * 1024 * 1024;
 interface FormState {
   name: string; description: string; serviceMode: ServiceMode; orderKind: OrderKind; estimateWorkType: string;
   subCompany: string; subPhone: string; subBy: string; subAddress: string;
-  serviceType: ServiceType; plumbingType: PlumbingType | ''; scheduledDate: string; startTime: string; route: Route | '';
+  serviceType: ServiceType; plumbingType: PlumbingType | ''; scheduledDate: string; startTime: string; route: Route | ''; routePlan: RoutePlan | null;
   officeOrderBy: string; unionOrderBy: string; management: string;
   propertyEmergency: boolean; unionEmergency: boolean; unionEmergencyType: UnionEmergencyType | '';
   employeeNote: string; companyNote: string; groupId: string;
 }
 
-function initialState(o?: WorkOrderDetail): FormState {
+function initialState(o?: WorkOrderDetail, prefill?: { date?: string; time?: string; groupId?: string }): FormState {
   return {
     name: o?.name ?? '', description: o?.description ?? '',
     serviceMode: o?.service_mode ?? 'normal', orderKind: o?.order_kind ?? 'repair',
     estimateWorkType: o?.estimate_work_type ?? '',
     subCompany: o?.sub_company ?? '', subPhone: o?.sub_phone ?? '', subBy: o?.sub_by ?? '', subAddress: o?.sub_address ?? '',
     serviceType: o?.service_type ?? 'plumbing', plumbingType: o?.plumbing_type ?? '',
-    scheduledDate: o?.scheduled_date ?? todayISO(), startTime: o?.start_time ?? '', route: o?.route ?? '',
+    scheduledDate: o?.scheduled_date ?? prefill?.date ?? todayISO(), startTime: o?.start_time ?? prefill?.time ?? '', route: o?.route ?? '', routePlan: o?.route_plan ?? null,
     officeOrderBy: o?.office_order_by ?? '', unionOrderBy: o?.union_order_by ?? '', management: o?.management ?? '',
     propertyEmergency: o?.property_emergency ?? false, unionEmergency: o?.union_emergency ?? false,
     unionEmergencyType: o?.union_emergency_type ?? '',
-    employeeNote: o?.employee_note ?? '', companyNote: o?.company_note ?? '', groupId: o?.group_id ?? '',
+     employeeNote: o?.employee_note ?? '', companyNote: o?.company_note ?? '', groupId: o?.group_id ?? prefill?.groupId ?? '',
   };
 }
 
@@ -78,8 +81,18 @@ const yesNo = [{ value: 'no', label: 'No' }, { value: 'yes', label: 'Sí' }] as 
 function OrderForm({ order }: { order?: WorkOrderDetail }) {
   const navigate = useNavigate();
   const groups = useResource(groupsApi.list);
+  const [showMap, setShowMap] = useState(false);
 
-  const [f, setF] = useState<FormState>(() => initialState(order));
+   const [params] = useSearchParams();
+   
+  const [f, setF] = useState<FormState>(() =>
+    initialState(order, order ? undefined : {
+      date: /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') ?? '') ? params.get('date')! : undefined,
+      time: /^([01]\d|2[0-3]):[0-5]\d$/.test(params.get('time') ?? '') ? params.get('time')! : undefined,
+      groupId: params.get('groupId') ?? undefined,
+    }),
+  );
+
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setF((p) => ({ ...p, [key]: value }));
 
   const [customer, setCustomer] = useState<PickedCustomer | null>(
@@ -167,6 +180,7 @@ function OrderForm({ order }: { order?: WorkOrderDetail }) {
       scheduledDate: f.scheduledDate,
       startTime: f.startTime || undefined,
       route: f.route || undefined,
+      routePlan: f.routePlan,
       officeOrderBy: orUndef(f.officeOrderBy),
       unionOrderBy: orUndef(f.unionOrderBy),
       management: orUndef(f.management),
@@ -288,6 +302,25 @@ function OrderForm({ order }: { order?: WorkOrderDetail }) {
                 <option value="">Sin ruta</option>
                 {routeOptions.map((r) => <option key={r} value={r}>Ruta {r}</option>)}
               </select>
+              <button type="button" className="btn btn--outline" style={{ marginTop: '0.5rem' }} onClick={() => setShowMap(true)}>
+                <MapIcon size={15} /> Buscar ruta en el mapa
+              </button>
+              {f.routePlan && (
+                <div className="route-plan-chip">
+                  <div>
+                    <b>{formatRoutePlan(f.routePlan)}</b>
+                    <div className="cell-sub">{f.routePlan.duration_min} min · {f.routePlan.distance_km} km{f.routePlan.round_trip ? ' · con regreso' : ''}</div>
+                  </div>
+                  <button type="button" className="btn btn--ghost" onClick={() => set('routePlan', null)}>Quitar</button>
+                </div>
+              )}
+              {showMap && (
+                <RouteFinderModal
+                  destination={normal ? (customer?.address ?? '') : f.subAddress}
+                  onSelect={(plan) => set('routePlan', plan)}
+                  onClose={() => setShowMap(false)}
+                />
+              )}
             </div>
             <Field label="Office order by" value={f.officeOrderBy} onChange={(v) => set('officeOrderBy', v)} max={120} />
             <Field label="Union order by" value={f.unionOrderBy} onChange={(v) => set('unionOrderBy', v)} max={120} />

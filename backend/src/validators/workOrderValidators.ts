@@ -29,6 +29,17 @@ export const workOrderSchema = z
     scheduledDate: isoDate,
     startTime: hhmm.optional(),
     route: z.enum(['01', '02', '03']).optional(),
+    // orden a seguir elegido en el buscador de rutas (null = quitarlo)
+    routePlan: z
+      .object({
+        stops: z.array(z.object({ name: z.string().trim().min(1).max(200), address: z.string().trim().max(400), lat: z.number().min(-90).max(90).optional(), lng: z.number().min(-180).max(180).optional() })).min(2).max(12),
+        duration_min: z.number().int().min(0).max(100000),
+        distance_km: z.number().min(0).max(100000),
+        delay_min: z.number().int().min(0).max(100000).default(0),
+        round_trip: z.boolean().default(false),
+      })
+      .nullable()
+      .optional(),
     officeOrderBy: opt(120),
     unionOrderBy: opt(120),
     management: opt(120),
@@ -130,5 +141,19 @@ export const materialCheckSchema = z.object({
     .array(z.object({ productId: z.string().uuid(), quantity: z.number().int().min(1).max(100000) }))
     .max(60),
 });
-
 export type MaterialCheckInput = z.infer<typeof materialCheckSchema>;
+
+const MAX_CALENDAR_DAYS = 62;
+
+export const calendarQuerySchema = z
+  .object({
+    from: isoDate,
+    to: isoDate,
+    groupId: z.string().uuid().optional(),
+    unscheduled: z.enum(['true']).optional(), // solo órdenes sin grupo asignado
+  })
+  .refine((v) => v.to >= v.from, { message: 'La fecha final no puede ser anterior a la inicial', path: ['to'] })
+  .refine(
+    (v) => (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <= MAX_CALENDAR_DAYS,
+    { message: `El rango máximo es de ${MAX_CALENDAR_DAYS} días`, path: ['to'] },
+  );

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Check, ImageOff, Paperclip, Pencil, RotateCcw, Trash2, Undo2, X } from 'lucide-react';
+import { Check, ImageOff, Paperclip, Pencil, RotateCcw, Trash2, Undo2, X,  Map as MapIcon, Navigation} from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Badge } from '../../components/ui/Badge';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
@@ -13,6 +13,9 @@ import { formatDate, formatMoney } from '../../utils/format';
 import { checkFiles, MAX_FILES } from '../../utils/files';
 import { EstimateDecisionModal } from './EstimateDecisionModal';
 import { GroupSelect } from './GroupSelect';
+import { RouteFinderModal } from '../../components/maps/RouteFinderModal';
+import { TripModal } from '../../components/maps/TripModal';
+import { formatRoutePlan } from '../../utils/routePlan';
 import {
   advanceLabel, flowSteps, kindLabels, markInfo, orderCode, plumbingTypeLabels, serviceTypeLabels,
   statusInfo, unionEmergencyLabels,
@@ -83,6 +86,8 @@ export default function WorkOrderDetailView() {
 
   const [notice, setNotice] = useState((location.state as { notice?: string } | null)?.notice ?? '');
   const [actionError, setActionError] = useState('');
+    const [showMap, setShowMap] = useState(false);
+    const [showTrip, setShowTrip] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [modal, setModal] = useState<'finish' | 'reopen' | 'accepted' | 'rejected' | null>(null);
@@ -223,7 +228,29 @@ export default function WorkOrderDetailView() {
                 {serviceTypeLabels[o.service_type]}{o.plumbing_type ? ` · ${plumbingTypeLabels[o.plumbing_type]}` : ''}
               </KV>
               <KV label="Fecha">{formatDate(o.scheduled_date)}{o.start_time ? ` · ${o.start_time}` : ''}</KV>
-              <KV label="Ruta">{o.route ? `Ruta ${o.route}` : ''}</KV>
+              <KV label="Ruta">
+                {o.route ? `Ruta ${o.route}` : ''}
+                {o.route_plan && (
+                  <div>
+                    <b>{formatRoutePlan(o.route_plan)}</b>
+                    <div className="cell-sub">{o.route_plan.duration_min} min · {o.route_plan.distance_km} km{o.route_plan.round_trip ? ' · con regreso' : ''}</div>
+                  </div>
+                )}
+              </KV>
+               <KV label="Cómo llegar">
+                {o.route_plan ? (
+                  <div className="trip-launch">
+                    <button type="button" className="btn btn--primary" onClick={() => setShowTrip(true)}>
+                      <Navigation size={15} /> Cómo llegar
+                    </button>
+                    <button type="button" className="btn btn--ghost" onClick={() => setShowMap(true)}>Ver otras rutas</button>
+                  </div>
+                ) : (
+                  <button type="button" className="btn btn--outline" onClick={() => setShowMap(true)}>
+                    <MapIcon size={15} /> Ver rutas al destino
+                  </button>
+                )}
+              </KV>
               {o.order_kind === 'estimate' && <KV label="Tipo de trabajo">{o.estimate_work_type}</KV>}
               <KV label="Office order by">{o.office_order_by}</KV>
               <KV label="Union order by">{o.union_order_by}</KV>
@@ -503,6 +530,8 @@ export default function WorkOrderDetailView() {
           }}
         />
       )}
+       {showTrip && o.route_plan && <TripModal plan={o.route_plan} onClose={() => setShowTrip(false)} />}
+       {showMap && <RouteFinderModal destination={o.customer_address ?? o.sub_address ?? ''} onClose={() => setShowMap(false)} />}
     </>
   );
 }

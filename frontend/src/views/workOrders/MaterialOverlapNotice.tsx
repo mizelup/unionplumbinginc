@@ -24,7 +24,7 @@ export function MaterialOverlapNotice({ overlaps, newTab }: Props) {
                 <span key={x.id}> · <Link to={`/work-orders/${x.id}`} {...linkProps}>{orderCode(x.number)}</Link> {x.quantity}</span>
               ))}
               {' '}= <b>{total}</b> en total
-              {total > m.stock ? <> — <b>en bodega solo hay {m.stock}</b></> : <> (en bodega hay {m.stock})</>}
+              {' '}(en bodega quedan <b>{m.stock}</b>)
             </li>
           );
         })}

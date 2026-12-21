@@ -37,7 +37,10 @@ export interface CustomerFilters {
 const SELECT = `
   SELECT c.id, c.contact_name, c.property_name, c.phone, c.email, c.address, c.door_number,
          c.is_banned, c.ban_reason, c.banned_at, c.created_at,
-         0::int AS orders_total, 0::int AS orders_open
+         (SELECT count(*)::int FROM work_orders wo
+           WHERE wo.customer_id = c.id AND wo.is_active) AS orders_total,
+         (SELECT count(*)::int FROM work_orders wo
+           WHERE wo.customer_id = c.id AND wo.is_active AND wo.status <> 'finished') AS orders_open
   FROM customers c`;
 
 export const CustomerModel = {

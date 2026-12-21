@@ -7,6 +7,10 @@ export const workOrderController = {
     res.json(await workOrderService.list(res.locals.query, req.user!));
   },
 
+  async calendar(req: Request, res: Response) {
+    res.json({ items: await workOrderService.calendar(res.locals.query, req.user!) });
+  },
+
   async get(req: Request, res: Response) {
     res.json({ order: await workOrderService.get(req.params.id, req.user!) });
   },

@@ -4,9 +4,9 @@ import { authenticate } from '../middlewares/authenticate';
 import { authorize } from '../middlewares/authorize';
 import { uploadMedia } from '../middlewares/upload';
 import { validateBody, validateParams, validateQuery } from '../middlewares/validate';
-import { idFileParamSchema, idParamSchema } from '../validators/commonValidators';
+import { idFileParamSchema, idParamSchema,  } from '../validators/commonValidators';
 import {
-  decisionSchema, finishSchema, groupAssignSchema, marksSchema, reopenSchema, workOrderQuerySchema, workOrderSchema, materialCheckSchema
+  decisionSchema, finishSchema, groupAssignSchema, marksSchema, reopenSchema, workOrderQuerySchema, workOrderSchema, materialCheckSchema, calendarQuerySchema
 } from '../validators/workOrderValidators';
 
 const router = Router();
@@ -15,6 +15,7 @@ const editors = authorize('admin', 'warehouse');
 router.use(authenticate);
 
 router.get('/', validateQuery(workOrderQuerySchema), workOrderController.list);
+router.get('/calendar', validateQuery(calendarQuerySchema), workOrderController.calendar);
 router.get('/:id', validateParams(idParamSchema), workOrderController.get);
 
 // Edición (admin y bodega)

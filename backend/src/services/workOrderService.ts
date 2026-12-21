@@ -76,6 +76,7 @@ function toData(i: WorkOrderInput): OrderData {
     scheduled_date: i.scheduledDate,
     start_time: i.startTime ?? null,
     route: i.route ?? null,
+    route_plan: i.routePlan ? JSON.stringify(i.routePlan) : null,
     office_order_by: clean(i.officeOrderBy),
     union_order_by: clean(i.unionOrderBy),
     management: clean(i.management),
@@ -135,6 +136,16 @@ export const workOrderService = {
     };
   },
 
+ async calendar(
+    filters: { from: string; to: string; groupId?: string; unscheduled?: 'true' },
+    actor: Actor,
+  ) {
+    return WorkOrderModel.findCalendar(
+      { from: filters.from, to: filters.to, groupId: filters.groupId, unassigned: filters.unscheduled === 'true' },
+      scopeOf(actor),
+    );
+  },
+
   async get(id: string, actor: Actor) {
     const row = await WorkOrderModel.findById(id, scopeOf(actor));
     if (!row) throw new AppError('Orden no encontrada', 404);
@@ -143,7 +154,7 @@ export const workOrderService = {
       WorkOrderModel.materials(id),
       WorkOrderModel.files(id),
       WorkOrderModel.events(id),
-      row.group_id && row.status !== 'finished'
+          row.group_id
         ? WorkOrderModel.overlaps(id, row.group_id, row.scheduled_date)
         : Promise.resolve([] as OverlapRow[]),
       canOperate(row, actor),

@@ -5,8 +5,8 @@
   position: sticky; top: 0; height: 100vh; overflow-y: auto;
   display: flex; flex-direction: column; gap: 0.75rem;
 }
-.sidebar__company { border: 1px solid var(--border); border-radius: 12px; padding: 0.6rem; display: grid; place-items: center; }
-.sidebar__company img { height: 64px; width: auto; max-width: 100%; object-fit: contain; }
+.sidebar__company { border: 1px solid var(--border); border-radius: 12px; padding: 0rem; display: grid; place-items: center; }
+.sidebar__company img { height: 95px; width: auto; max-width: 100%; object-fit: contain; }
 .sidebar nav { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; }
 .nav-section { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; color: #9ca3af; padding: 0.9rem 0.75rem 0.35rem; }
 

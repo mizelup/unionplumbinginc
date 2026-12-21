@@ -11,6 +11,8 @@ import { ChartCard } from '../../components/ui/ChartCard';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Badge } from '../../components/ui/Badge';
 import { formatMoney } from '../../utils/format';
+import { FinanceCards } from '../../components/dashboard/FinanceCards';
+import { SalesChart } from '../../components/dashboard/SalesChart';
 
 const axis = { fontSize: 12, fill: '#64748b' };
 const tooltipStyle = { borderRadius: 12, border: '1px solid #e6ebf5', boxShadow: '0 12px 30px -12px rgba(15,23,42,.25)' };
@@ -105,6 +107,8 @@ export default function DashboardView() {
         )}
       </div>
 
+{isAdmin && <FinanceCards />}
+
       <div className="dash-grid">
         <ChartCard title="Stock por categoría" subtitle="Unidades disponibles en bodega (top 8)">
           {!data ? (
@@ -165,15 +169,7 @@ export default function DashboardView() {
         </ChartCard>
       </div>
 
-      {isAdmin && (
-        <ChartCard title="Ventas totales" subtitle="Comparativo por día, mes y año">
-          <EmptyState
-            icon={TrendingUp}
-            title="Disponible con las facturas"
-            text="Cuando existan órdenes y facturas pagadas, aquí verás la gráfica de ventas con filtros y comparación."
-          />
-        </ChartCard>
-      )}
+      {isAdmin && <SalesChart />}
 
       <section className="panel">
         <div className="panel__head">

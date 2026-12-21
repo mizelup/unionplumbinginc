@@ -1,0 +1,2 @@
+/* Ruta elegida en el mapa dentro de la orden */
+.route-plan-chip { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.5rem; padding: 0.6rem 0.8rem; border: 1px solid var(--blue-600); border-radius: 12px; background: var(--blue-50); font-size: 0.9rem; }

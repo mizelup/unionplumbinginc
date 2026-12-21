@@ -11,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-type RequestOptions = Omit<RequestInit, 'body'> & { body?: unknown };
+type RequestOptions = Omit<RequestInit, 'body'> & { body?: unknown; parse?: 'json' | 'blob' };
 
 const NO_REFRESH = ['/auth/login', '/auth/refresh', '/auth/forgot-password', '/auth/reset-password'];
 
@@ -27,7 +27,7 @@ const refreshSession = (): Promise<boolean> => {
 };
 
 async function request<T>(path: string, options: RequestOptions = {}, retry = true): Promise<T> {
-  const { body, headers, ...rest } = options;
+  const { body, headers, parse, ...rest } = options;
   const isForm = body instanceof FormData;
 
   const res = await fetch(`${env.API_URL}${path}`, {
@@ -48,6 +48,8 @@ async function request<T>(path: string, options: RequestOptions = {}, retry = tr
     window.dispatchEvent(new Event('auth:expired'));
   }
 
+  if (res.ok && parse === 'blob') return (await res.blob()) as T; // archivos (PDF)
+
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, data?.message ?? 'Error de conexión', data?.errors);
   return data as T;
@@ -55,6 +57,7 @@ async function request<T>(path: string, options: RequestOptions = {}, retry = tr
 
 export const http = {
   get: <T>(path: string) => request<T>(path),
+  blob: (path: string) => request<Blob>(path, { parse: 'blob', headers: { Accept: 'application/pdf' } }),
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
   put: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PUT', body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body }),

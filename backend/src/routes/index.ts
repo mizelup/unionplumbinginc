@@ -9,6 +9,9 @@ import productRoutes from './productRoutes';
 import customerRoutes from './customerRoutes';
 import dashboardRoutes from './dashboardRoutes';
 import workOrderRoutes from './workOrderRoutes';
+import invoiceRoutes from './invoiceRoutes';
+import profileRoutes from './profileRoutes';
+import geoRoutes from './geoRoutes';
 
 const router = Router();
 
@@ -22,5 +25,8 @@ router.use('/products', productRoutes);
 router.use('/customers', customerRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/work-orders', workOrderRoutes);
+router.use('/invoices', invoiceRoutes);
+router.use('/profile', profileRoutes);
+router.use('/geo', geoRoutes);
 
 export default router;

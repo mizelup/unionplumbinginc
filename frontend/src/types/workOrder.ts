@@ -1,3 +1,4 @@
+import type { RoutePlan } from './geo';
 export type OrderStatus = 'pending' | 'in_truck' | 'en_route' | 'in_progress' | 'finished';
 export type OrderMark = 'rejected' | 'incomplete' | 'unpaid' | 'paid';
 export type ServiceMode = 'normal' | 'subcontract';
@@ -32,6 +33,7 @@ export interface WorkOrder {
   scheduled_date: string;
   start_time: string | null;
   route: Route | null;
+  route_plan: RoutePlan | null;
   office_order_by: string | null;
   union_order_by: string | null;
   management: string | null;
@@ -145,6 +147,7 @@ export interface WorkOrderInput {
   scheduledDate: string;
   startTime?: string;
   route?: Route;
+  routePlan?: RoutePlan | null;
   officeOrderBy?: string;
   unionOrderBy?: string;
   management?: string;
