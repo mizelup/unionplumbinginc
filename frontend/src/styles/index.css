@@ -5,3 +5,13 @@
 @import './layout.css';
 @import './dashboard.css';
 @import './data.css';
+@import './modules.css';
+@import './refine.css';
+@import './calendar.css';
+@import './invoices.css';
+@import './profile.css';
+@import './maps.css';
+@import './maps-traffic.css';
+@import './maps-planner.css';
+@import './plan.css';
+@import './trip.css';

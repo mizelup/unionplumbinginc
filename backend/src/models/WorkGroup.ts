@@ -7,14 +7,16 @@ export interface WorkGroupRow {
   leader_id: string | null;
   leader_name: string | null;
   created_at: Date;
-  members: { id: string; name: string; role: Role }[];
+  members: { id: string; name: string; role: Role; specialties: string[] }[];
 }
 
 interface GroupData { name: string; leaderId: string; memberIds: string[] }
 
 const SELECT = `
   SELECT g.id, g.name, g.leader_id, l.name AS leader_name, g.created_at,
-         COALESCE((SELECT json_agg(json_build_object('id', u.id, 'name', u.name, 'role', u.role) ORDER BY u.name)
+         COALESCE((SELECT json_agg(
+                     json_build_object('id', u.id, 'name', u.name, 'role', u.role, 'specialties', u.specialties)
+                     ORDER BY u.name)
                    FROM work_group_members m JOIN users u ON u.id = m.user_id
                    WHERE m.group_id = g.id), '[]'::json) AS members
   FROM work_groups g LEFT JOIN users l ON l.id = g.leader_id`;

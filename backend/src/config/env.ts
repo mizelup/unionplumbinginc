@@ -14,6 +14,13 @@ const schema = z.object({
   BREVO_SMTP_PASS: z.string().min(1),
   MAIL_FROM_NAME: z.string().min(1),
   MAIL_FROM_EMAIL: z.string().email(),
+  SUPABASE_URL: z.string().url(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
+  SUPABASE_BUCKET: z.string().default('uploads'),
+  ORS_API_KEY: z.string().min(20).optional(),
+ ORS_BASE_URL: z.string().url().default('https://api.heigit.org/openrouteservice'),
+ TOMTOM_API_KEY: z.string().min(20).optional(),
+  GEOCODE_BASE_URL: z.string().url().default('https://api.heigit.org/pelias/v1'),
 });
 const parsed = schema.safeParse(process.env);
 if (!parsed.success) {

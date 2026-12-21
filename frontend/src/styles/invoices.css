@@ -1,0 +1,12 @@
+/* Facturas */
+.invoice-actions { display: grid; gap: 0.75rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.invoice-actions__row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.invoice-actions__row input, .invoice-actions__row select { flex: 1 1 200px; min-width: 0; }
+.row-click:hover { background: var(--blue-50); }
+
+
+
+/* Total de la factura y descarga */
+.invoice-total { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; padding: 0.9rem 1.1rem; border-radius: 14px; background: var(--blue-50); border: 1px solid var(--border); }
+.invoice-total span { color: var(--text-muted); font-weight: 600; }
+.invoice-total b { font-size: 1.5rem; color: var(--blue-600); }

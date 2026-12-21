@@ -1,0 +1,10 @@
+
+/* Tráfico en vivo */
+.traffic-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.traffic-toggle.active { border-color: var(--blue-600); background: var(--blue-50); color: var(--blue-700, var(--blue-600)); }
+.traffic-legend { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--text-muted); }
+.traffic-legend__bar { width: 56px; height: 8px; border-radius: 999px; background: linear-gradient(90deg, #22c55e, #f59e0b, #dc2626); }
+.route-option__delay { font-size: 0.82rem; font-weight: 600; }
+.route-option__delay.free { color: var(--success, #16a34a); }
+.route-option__delay.mid { color: #b45309; }
+.route-option__delay.heavy { color: #dc2626; }

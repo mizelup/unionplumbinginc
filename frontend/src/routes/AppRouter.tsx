@@ -10,10 +10,34 @@ import DashboardView from '../views/dashboard/DashboardView';
 import EmployeesView from '../views/employees/EmployeesView';
 import ComingSoonView from '../views/shared/ComingSoonView';
 import { navItems } from '../config/navigation';
+import InventoryView from '../views/inventory/InventoryView';
+import CategoriesView from '../views/categories/CategoriesView';
+import CustomersView from '../views/customers/CustomersView';
+import WarehouseView from '../views/warehouse/WarehouseView';
+import TruckDetailView from '../views/warehouse/TruckDetailView';
+import SupplyRequestsView from '../views/request/SupplyRequestsView';
+import WorkOrdersView from '../views/workOrders/WorkOrdersView';
+import WorkOrderFormView from '../views/workOrders/WorkOrderFormView';
+import WorkOrderDetailView from '../views/workOrders/WorkOrderDetailView';
+import CalendarView from '../views/calendar/CalendarView';
+import InvoicesView from '../views/invoices/InvoicesView';
+import MyInvoicesView from '../views/invoices/MyInvoicesView';
+import ProfileView from '../views/profile/ProfileView';
 
-// Módulos ya construidos. Los demás muestran "en construcción".
+
+// Las claves deben coincidir exactamente con el `path` definido en `navItems`
 const implemented: Record<string, ReactElement> = {
   '/empleados': <EmployeesView />,
+  '/inventario': <InventoryView />,
+  '/categorias': <CategoriesView />,  
+  '/customers': <CustomersView />, 
+  '/bodega': <WarehouseView />,    
+  '/solicitudes': <SupplyRequestsView />,
+  '/work-orders': <WorkOrdersView />,
+  '/calendario': <CalendarView />,
+  '/facturas': <InvoicesView />,
+  '/mis-facturas': <MyInvoicesView />,
+  '/perfil': <ProfileView />,
 };
 
 export default function AppRouter() {
@@ -28,6 +52,14 @@ export default function AppRouter() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/" element={<DashboardView />} />
+          
+          {/* Sub-ruta dinámica de bodega protegida para todos los roles */}
+          <Route path="/bodega/camiones/:id" element={<TruckDetailView />} />
+            <Route element={<ProtectedRoute allowedRoles={['admin', 'warehouse']} />}>
+            <Route path="/work-orders/nueva" element={<WorkOrderFormView />} />
+            <Route path="/work-orders/:id/editar" element={<WorkOrderFormView />} />
+          </Route>
+          <Route path="/work-orders/:id" element={<WorkOrderDetailView />} />
 
           {navItems
             .filter((item) => item.path !== '/')

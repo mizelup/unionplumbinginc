@@ -34,4 +34,12 @@ export const RefreshTokenModel = {
   async revokeAllForUser(userId: string) {
     await pool.query('UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
   },
+
+   async revokeOthers(userId: string, currentTokenHash: string) {
+    await pool.query(
+      `UPDATE refresh_tokens SET revoked_at = now()
+       WHERE user_id = $1 AND revoked_at IS NULL AND token_hash <> $2`,
+      [userId, currentTokenHash],
+    );
+  },
 };

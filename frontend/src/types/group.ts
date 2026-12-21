@@ -1,4 +1,5 @@
 import type { Role } from './auth';
+import type { Specialty } from './employee';
 
 export interface WorkGroup {
   id: string;
@@ -6,7 +7,7 @@ export interface WorkGroup {
   leader_id: string | null;
   leader_name: string | null;
   created_at: string;
-  members: { id: string; name: string; role: Role }[];
+  members: { id: string; name: string; role: Role; specialties: Specialty[] }[];
 }
 
 export interface GroupInput {

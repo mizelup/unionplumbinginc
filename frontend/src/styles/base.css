@@ -4,6 +4,18 @@ body {
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
 }
 a { color: var(--blue-700); }
 .center { text-align: center; padding: 3rem 1rem; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+
+.page > * { animation: rise 0.35s ease both; }
+.skeleton {
+  background: linear-gradient(90deg, #eaeff9 25%, #f7f9fe 37%, #eaeff9 63%);
+  background-size: 300% 100%;
+  animation: shimmer 1.4s infinite;
+  border-radius: 12px;
+}
