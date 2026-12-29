@@ -32,7 +32,11 @@ interface OrsRoutes {
     geometry: { coordinates: [number, number][] };
     properties: {
       summary: { distance: number; duration: number };
-      segments?: { distance: number; duration: number }[]; // un tramo por cada parada
+      segments?: { // un tramo por cada parada
+        distance: number;
+        duration: number;
+        steps?: { distance: number; instruction: string; name?: string; way_points: [number, number] }[]; // solo si se piden indicaciones
+      }[];
     };
   }[];
 }
@@ -77,7 +81,24 @@ const round = (n: number) => Math.round(n * 1e5) / 1e5;
 const km = (m: number) => Math.round((m / 1000) * 10) / 10;
 const min = (s: number) => Math.round(s / 60);
 
-async function orsRoutes({ from, to, stops }: RouteBody): Promise<RouteResult[]> {
+// Indicaciones giro a giro, con la misma forma que las de TomTom
+function orsInstructions(f: NonNullable<OrsRoutes['features']>[number]) {
+  const line = f.geometry.coordinates;
+  let offset = 0; // metros desde la salida, seguidos entre un tramo y el siguiente
+  return (f.properties.segments ?? []).flatMap((s) => s.steps ?? []).map((s) => {
+    const [x, y] = line[s.way_points[0]] ?? line[0];
+    const item = {
+      offset_m: Math.round(offset),
+      text: s.instruction.replace(/^Camina /, 'Avanza '), // su traducción está pensada para ir a pie
+      street: s.name && s.name !== '-' ? s.name : undefined, // "-" = calle sin nombre
+      point: [round(y), round(x)] as LatLng,
+    };
+    offset += s.distance;
+    return item;
+  });
+}
+
+async function orsRoutes({ from, to, stops, guidance }: RouteBody): Promise<RouteResult[]> {
   const coordinates = [from, ...stops, to].map((p) => [p.lng, p.lat]);
   const call = (body: object) =>
     ors<OrsRoutes>(
@@ -88,7 +109,9 @@ async function orsRoutes({ from, to, stops }: RouteBody): Promise<RouteResult[]>
     );
 
   let data: OrsRoutes;
-  if (stops.length > 0) {
+  if (guidance) {
+    data = await call({ instructions: true, language: 'es' }); // modo viaje: una sola ruta
+  } else if (stops.length > 0) {
     data = await call({});
   } else {
     try {
@@ -107,6 +130,7 @@ async function orsRoutes({ from, to, stops }: RouteBody): Promise<RouteResult[]>
     traffic: false,
     legs: (f.properties.segments ?? []).map((s) => ({ distance_km: km(s.distance), duration_min: min(s.duration) })),
     coordinates: f.geometry.coordinates.map(([x, y]) => [round(y), round(x)] as LatLng),
+    instructions: guidance ? orsInstructions(f) : undefined,
   }));
 }
 
