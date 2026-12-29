@@ -25,3 +25,4 @@ a.btn { text-decoration: none; }
 .modal-backdrop { backdrop-filter: blur(4px); }
 .modal { border-radius: 22px; }
 .group-card, .category-card { box-shadow: var(--shadow); }
+

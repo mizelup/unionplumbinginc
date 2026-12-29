@@ -1,0 +1,6 @@
+# Claves y archivos que nunca deben subirse a GitHub
+.env
+.env.*
+!.env.example
+node_modules/
+dist/

@@ -10,8 +10,11 @@ import { errorHandler, notFound } from './middlewares/errorHandler';
 
 const app = express();
 
-app.set('trust proxy', 1);
+app.set('trust proxy', env.isProd ? 1 : false);
 app.disable('x-powered-by');
+
+// Antes de los límites: Render lo consulta cada pocos segundos y reinicia el servidor si recibe un error
+app.get('/api/health/live', (_req, res) => { res.json({ status: 'ok' }); });
 
 if (env.isProd) {
   app.use((req, res, next) =>

@@ -23,6 +23,7 @@ import CalendarView from '../views/calendar/CalendarView';
 import InvoicesView from '../views/invoices/InvoicesView';
 import MyInvoicesView from '../views/invoices/MyInvoicesView';
 import ProfileView from '../views/profile/ProfileView';
+import TrackingView from '../views/tracking/TrackingView';
 
 
 // Las claves deben coincidir exactamente con el `path` definido en `navItems`
@@ -38,6 +39,7 @@ const implemented: Record<string, ReactElement> = {
   '/facturas': <InvoicesView />,
   '/mis-facturas': <MyInvoicesView />,
   '/perfil': <ProfileView />,
+  '/rastreo': <TrackingView />,
 };
 
 export default function AppRouter() {

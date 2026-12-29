@@ -5,6 +5,7 @@ import { DEFAULT_CENTER, DEFAULT_ZOOM, TILE_ATTRIBUTION, TILE_URL } from '../../
 import { TRAFFIC_ATTRIBUTION, TRAFFIC_REFRESH_MS, TRAFFIC_TILE_URL } from '../../config/traffic';
 import { geoApi } from '../../api/geoApi';
 import type { Place, RouteOption } from '../../types/geo';
+import type { MapTruck } from '../../types/tracking';
 
 interface Props {
   origin: Place | null;
@@ -19,6 +20,11 @@ interface Props {
   follow?: boolean;            // el mapa te sigue
   fit?: boolean;               // encuadrar la ruta al cambiar (se apaga mientras te sigue)
   onUserMove?: () => void;     // el usuario movió el mapa con el dedo/mouse
+  // rastreo de camiones
+  trucks?: MapTruck[];
+  truckId?: string | null;     // camión que sigue el mapa
+  onTruck?: (id: string) => void;
+  trucksFitKey?: number;       // al cambiar, vuelve a encuadrar todos los camiones
 }
 
 // Mapa de OpenStreetMap con Leaflet. Se usan círculos y líneas (sin imágenes de marcadores),
@@ -26,11 +32,14 @@ interface Props {
 export function RouteMap({
   origin, destination, stops = [], routes, selected, onSelect, showTraffic = false,
   position = null, follow = false, fit = true, onUserMove,
+  trucks, truckId = null, onTruck, trucksFitKey = 0,
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
   const me = useRef<L.LayerGroup | null>(null);
+  const fleet = useRef<L.LayerGroup | null>(null);
+  const fittedKey = useRef<number | null>(null);
   const zoomed = useRef(false);
   const moveCb = useRef(onUserMove);
   moveCb.current = onUserMove;
@@ -42,13 +51,15 @@ export function RouteMap({
     L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION, maxZoom: 19 }).addTo(m);
     layer.current = L.layerGroup().addTo(m);
     me.current = L.layerGroup().addTo(m);
+    fleet.current = L.layerGroup().addTo(m);
+    fittedKey.current = null;
     m.on('dragstart', () => moveCb.current?.());
     map.current = m;
 
     // dentro de un modal el tamaño final llega después: se recalcula cuando cambie
     const ro = new ResizeObserver(() => m.invalidateSize());
     ro.observe(box.current);
-    return () => { ro.disconnect(); m.remove(); map.current = null; layer.current = null; me.current = null; };
+    return () => { ro.disconnect(); m.remove(); map.current = null; layer.current = null; me.current = null; fleet.current = null; };
   }, []);
 
   // Capa de tráfico en vivo (se enciende y apaga sin tocar lo demás)
@@ -95,8 +106,10 @@ export function RouteMap({
     }
 
     const dot = (p: Place, color: string, text: string) => {
+      const tip = document.createElement('span'); // como texto, nunca como HTML
+      tip.textContent = `${text}: ${p.label}`;
       L.circleMarker([p.lat, p.lng], { radius: 9, color: '#fff', weight: 3, fillColor: color, fillOpacity: 1 })
-        .bindTooltip(`${text}: ${p.label}`)
+        .bindTooltip(tip)
         .addTo(g);
       bounds.push([p.lat, p.lng]);
     };
@@ -128,6 +141,43 @@ export function RouteMap({
   }, [position, follow]);
 
   useEffect(() => { if (!follow) zoomed.current = false; }, [follow]);
+
+  // Camiones en vivo: un círculo con su número (gris si perdió la señal)
+  useEffect(() => {
+    const m = map.current;
+    const g = fleet.current;
+    if (!m || !g || !trucks) return;
+    g.clearLayers();
+    trucks.forEach((t) => {
+      const pin = document.createElement('div');
+      pin.className = `truck-pin ${t.online ? '' : 'truck-pin--off'} ${t.id === truckId ? 'truck-pin--active' : ''}`;
+      pin.textContent = String(t.number);
+      const name = document.createElement('span'); // como texto, nunca como HTML
+      name.textContent = t.label;
+      L.marker([t.lat, t.lng], { icon: L.divIcon({ html: pin, className: '', iconSize: [34, 34] }), title: t.label })
+        .bindTooltip(name, { direction: 'top', offset: [0, -18] })
+        .on('click', () => onTruck?.(t.id))
+        .addTo(g);
+    });
+  }, [trucks, truckId, onTruck]);
+
+  // Encuadrar todos la primera vez (y con "Ver todos")
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !trucks?.length || fittedKey.current === trucksFitKey) return;
+    fittedKey.current = trucksFitKey;
+    m.fitBounds(L.latLngBounds(trucks.map((t): [number, number] => [t.lat, t.lng])), { padding: [50, 50], maxZoom: 15 });
+  }, [trucks, trucksFitKey]);
+
+  // Seguir al camión elegido
+  const chosen = trucks?.find((t) => t.id === truckId);
+  const chosenLat = chosen?.lat;
+  const chosenLng = chosen?.lng;
+  useEffect(() => {
+    const m = map.current;
+    if (!m || chosenLat === undefined || chosenLng === undefined) return;
+    m.setView([chosenLat, chosenLng], Math.max(m.getZoom(), 14), { animate: true });
+  }, [truckId, chosenLat, chosenLng]);
 
   return <div ref={box} className="route-map" />;
 }

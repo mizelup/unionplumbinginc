@@ -1,5 +1,5 @@
 import {
-  CalendarDays, CircleUser, ClipboardList, FileText, LayoutDashboard, Package, Receipt,
+  CalendarDays, CircleUser, ClipboardList, FileText, LayoutDashboard, MapPinned, Package, Receipt,
   ShoppingCart, Tags, UserCog, Users, Warehouse, type LucideIcon,
 } from 'lucide-react';
 import type { Role } from '../types/auth';
@@ -22,6 +22,7 @@ export const navItems: NavItem[] = [
   { label: 'Categorías', path: '/categorias', icon: Tags, roles: ALL, section: 'general' },
   { label: 'Customers', path: '/customers', icon: Users, roles: ALL, section: 'general' },
   { label: 'Bodega y camiones', path: '/bodega', icon: Warehouse, roles: ALL, section: 'general' },
+  { label: 'Rastreo de camiones', path: '/rastreo', icon: MapPinned, roles: ALL, section: 'general' },
   { label: 'Solicitudes de materiales', path: '/solicitudes', icon: ShoppingCart, roles: ['admin', 'warehouse'], section: 'general' },
   { label: 'Facturas', path: '/facturas', icon: Receipt, roles: ['admin'], section: 'general' },
   { label: 'Mis facturas', path: '/mis-facturas', icon: FileText, roles: ['truck_owner'], section: 'general' },

@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Crosshair, Flag, Navigation, Play, Square } from 'lucide-react';
 import { ModalShell } from '../../views/workOrders/ModalShell';
 import { geoApi } from '../../api/geoApi';
 import { ApiError } from '../../api/httpClient';
 import { useGeoTracking } from '../../hooks/useGeoTracking';
+import { useTracking } from '../../hooks/useTracking';
+import { ShareConsent } from '../tracking/ShareConsent';
 import { formatDuration } from '../../config/maps';
 import { clockIn, cumulative, formatDistance, haversine, nearest, type LL } from '../../utils/geoMath';
 import type { Place, RouteOption, RoutePlan } from '../../types/geo';
 import { RouteMap } from './RouteMap';
 
-interface Props { plan: RoutePlan; onClose: () => void }
+interface Props { plan: RoutePlan; orderId: string; onClose: () => void }
 type Phase = 'loading' | 'preview' | 'driving' | 'done';
 
 const ARRIVE_M = 60;          // a esta distancia de una parada se da por llegada
@@ -22,7 +24,7 @@ const REDO_MSG = 'Esta ruta se guardó sin las coordenadas exactas. Edita la ord
 const msg = (e: unknown) => (e instanceof ApiError ? e.message : e instanceof Error ? e.message : 'Error inesperado');
 
 // "Cómo llegar": muestra la ruta elegida en la orden y, con "Iniciar viaje", te sigue en el mapa
-export function TripModal({ plan, onClose }: Props) {
+export function TripModal({ plan, orderId, onClose }: Props) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [pts, setPts] = useState<Place[]>([]);          // salida, paradas y destino de la ruta guardada
   const [route, setRoute] = useState<RouteOption | null>(null); // ruta de vista previa
@@ -31,11 +33,42 @@ export function TripModal({ plan, onClose }: Props) {
   const [follow, setFollow] = useState(true);
   const [error, setError] = useState('');
   const [warn, setWarn] = useState('');
+  const [shareError, setShareError] = useState('');
 
   const { position, error: gpsError } = useGeoTracking(phase === 'driving');
-  const st = useRef({ visited: 0, lastReroute: 0, off: 0, busy: false });
+  const st = useRef({ visited: 0, lastReroute: 0, off: 0, busy: false, traffic: false });
   const posRef = useRef(position);
   posRef.current = position;
+
+  // Compartir la ubicación con la oficina solo durante este viaje, si el encargado acepta
+  const { trucks, shift, start: startSharing, stop: stopSharing } = useTracking();
+  const [accepted, setAccepted] = useState(false);
+  const [pickedTruck, setPickedTruck] = useState('');
+  const truckId = pickedTruck || trucks[0]?.id || '';
+  const canShare = trucks.length > 0 && !shift; // con un turno activo ya se está compartiendo
+  const tripShare = useRef<{ over: boolean; id: string | null }>({ over: true, id: null });
+
+  const endSharing = useCallback(() => {
+    const t = tripShare.current;
+    if (t.over) return;
+    t.over = true;
+    if (t.id) void stopSharing(t.id);
+  }, [stopSharing]);
+
+  const beginSharing = async () => {
+    const t = { over: false, id: null as string | null };
+    tripShare.current = t;
+    try {
+      t.id = (await startSharing({ truckId, kind: 'trip', orderId })).id;
+      if (t.over) void stopSharing(t.id); // el viaje terminó mientras se iniciaba
+    } catch (e) {
+      setShareError(`No se está compartiendo tu ubicación con la oficina: ${msg(e)}`);
+    }
+  };
+
+  // Al llegar, finalizar, cerrar la ventana o cambiar de pantalla se deja de compartir
+  useEffect(() => { if (phase === 'done') endSharing(); }, [phase, endSharing]);
+  useEffect(() => endSharing, [endSharing]);
 
   // 1) Cargar la ruta guardada: coordenadas de cada punto y la ruta con indicaciones
   useEffect(() => {
@@ -82,6 +115,7 @@ export function TripModal({ plan, onClose }: Props) {
       const rem = targets.slice(done);
       const from: Place = { label: 'Mi ubicación', lat: p.lat, lng: p.lng };
       const r = await geoApi.route(from, rem[rem.length - 1], rem.slice(0, -1), true);
+      s.traffic = r[0].traffic;
       setLive(r[0]);
       setWarn('');
     } catch (e) {
@@ -117,7 +151,8 @@ export function TripModal({ plan, onClose }: Props) {
     if (phase !== 'driving') return;
     const timer = window.setInterval(() => {
       const p = posRef.current;
-      if (p) void reroute(p, st.current.visited);
+      // sin tráfico en vivo la ruta no cambia: no se gasta la cuota diaria del servicio
+      if (p && st.current.traffic) void reroute(p, st.current.visited);
     }, REFRESH_MS);
 
     let lock: { release: () => Promise<void> } | null = null;
@@ -128,11 +163,13 @@ export function TripModal({ plan, onClose }: Props) {
   }, [phase]);
 
   const start = () => {
-    st.current = { visited: 0, lastReroute: 0, off: 0, busy: false };
+    st.current = { visited: 0, lastReroute: 0, off: 0, busy: false, traffic: false };
     setVisited(0); setLive(null); setFollow(true); setWarn('');
+    setShareError('');
     setPhase('driving');
+    if (canShare && accepted) void beginSharing();
   };
-  const finish = () => { setPhase('preview'); setLive(null); };
+  const finish = () => { endSharing(); setAccepted(false); setPhase('preview'); setLive(null); };
 
   // ---- datos para mostrar
   const shown = live ?? route;
@@ -189,6 +226,7 @@ export function TripModal({ plan, onClose }: Props) {
           </div>
         )}
         {warn && <div className="alert alert--error">{warn}</div>}
+        {shareError && <div className="alert alert--error">{shareError}</div>}
 
         {phase !== 'loading' && (
           <RouteMap
@@ -198,7 +236,7 @@ export function TripModal({ plan, onClose }: Props) {
             routes={shown ? [shown] : []}
             selected={0}
             onSelect={() => undefined}
-            showTraffic
+            showTraffic={shown?.traffic ?? false}
             position={driving ? position : null}
             follow={driving && follow}
             fit={!driving}
@@ -261,6 +299,10 @@ export function TripModal({ plan, onClose }: Props) {
           </>
         )}
 
+        {phase === 'preview' && canShare && (
+          <ShareConsent trucks={trucks} truckId={truckId} onTruck={setPickedTruck} accepted={accepted} onAccepted={setAccepted} during="viaje" />
+        )}
+
         <div className="form-actions">
           {phase === 'preview' && (
             <button type="button" className="btn btn--primary" onClick={start}><Play size={15} /> Iniciar viaje</button>
@@ -275,7 +317,7 @@ export function TripModal({ plan, onClose }: Props) {
             <button type="button" className="btn btn--primary" onClick={onClose}><Navigation size={15} /> Cerrar</button>
           )}
         </div>
-        <p className="cell-sub">Mapa © OpenStreetMap · rutas y tráfico © TomTom. La ubicación solo se usa mientras el viaje está activo y no se guarda.</p>
+        <p className="cell-sub">Mapa © OpenStreetMap · rutas © {shown?.traffic ? 'TomTom' : 'openrouteservice by HeiGIT'}. La ubicación solo se usa mientras el viaje está activo. La oficina solo la ve si aceptas compartirla o tienes un turno activo.</p>
       </div>
     </ModalShell>
   );

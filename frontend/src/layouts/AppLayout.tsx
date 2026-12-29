@@ -5,9 +5,21 @@ import { useAuth } from '../hooks/useAuth';
 import { Logo } from '../components/Logo';
 import { navItems, type NavItem } from '../config/navigation';
 import { roleLabels } from '../config/roles';
+import { TrackingProvider } from '../context/TrackingProvider';
+import { useTracking } from '../hooks/useTracking';
+import { SharingBar } from '../components/tracking/SharingBar';
 
 export default function AppLayout() {
+  return (
+    <TrackingProvider>
+      <AppShell />
+    </TrackingProvider>
+  );
+}
+
+function AppShell() {
   const { user, logout } = useAuth();
+  const { stop } = useTracking();
   const [open, setOpen] = useState(false);
   if (!user) return null;
 
@@ -47,7 +59,7 @@ export default function AppLayout() {
             <strong>{user.name}</strong>
             <span>{roleLabels[user.role]}</span>
           </div>
-          <button className="icon-btn" onClick={logout} title="Cerrar sesión" aria-label="Cerrar sesión">
+          <button className="icon-btn" onClick={() => void stop().then(logout)} title="Cerrar sesión" aria-label="Cerrar sesión">
             <LogOut size={17} />
           </button>
         </div>
@@ -60,6 +72,7 @@ export default function AppLayout() {
           </button>
           <Logo className="topbar__logo" />
         </header>
+        <SharingBar />
         <main className="page">
           <Outlet />
         </main>

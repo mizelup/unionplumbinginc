@@ -53,6 +53,7 @@ export const workOrderSchema = z
       .array(z.object({ productId: z.string().uuid(), quantity: z.number().int().min(1).max(100000) }))
       .max(60)
       .default([]),
+    machineIds: z.array(z.string().uuid()).max(30).default([]),
   })
   .superRefine((d, ctx) => {
     const need = (ok: boolean, path: string, message: string) => {
@@ -68,6 +69,7 @@ export const workOrderSchema = z
     if (d.serviceType === 'plumbing') need(!!d.plumbingType, 'plumbingType', 'Selecciona el tipo de plomería');
     if (d.unionEmergency) need(!!d.unionEmergencyType, 'unionEmergencyType', 'Indica el tipo de emergencia');
     need(new Set(d.materials.map((m) => m.productId)).size === d.materials.length, 'materials', 'Hay materiales repetidos');
+    need(new Set(d.machineIds).size === d.machineIds.length, 'machineIds', 'Hay maquinaria repetida');
   });
 
 export type WorkOrderInput = z.infer<typeof workOrderSchema>;
@@ -103,6 +105,16 @@ export const finishSchema = z
     exitTime: hhmm,
     priceMode: z.enum(['amount', 'pending']),
     price: z.number().min(0).max(10_000_000).optional(),
+    // Lo usado que NO está en el inventario, y de dónde salió
+    externalItems: z
+      .array(z.object({
+        kind: z.enum(['material', 'machine']),
+        name: z.string().trim().min(2, 'Indica el nombre').max(150),
+        quantity: z.number().int().min(1).max(100000),
+        origin: z.string().trim().min(2, 'Indica de dónde salió (tienda o lugar)').max(200),
+      }))
+      .max(30)
+      .default([]),
   })
   .superRefine((d, ctx) => {
     if (d.priceMode !== 'amount') return;
@@ -157,3 +169,10 @@ export const calendarQuerySchema = z
     (v) => (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <= MAX_CALENDAR_DAYS,
     { message: `El rango máximo es de ${MAX_CALENDAR_DAYS} días`, path: ['to'] },
   );
+export const machineCheckSchema = z.object({
+  scheduledDate: isoDate,
+  groupId: z.string().uuid().nullable().optional(),
+  excludeId: z.string().uuid().optional(),
+  machineIds: z.array(z.string().uuid()).max(30),
+});
+export type MachineCheckInput = z.infer<typeof machineCheckSchema>;

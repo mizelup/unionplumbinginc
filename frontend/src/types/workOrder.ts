@@ -1,3 +1,4 @@
+import type { ExternalItem, MachineOverlap, OrderMachine } from './machine';
 import type { RoutePlan } from './geo';
 export type OrderStatus = 'pending' | 'in_truck' | 'en_route' | 'in_progress' | 'finished';
 export type OrderMark = 'rejected' | 'incomplete' | 'unpaid' | 'paid';
@@ -100,6 +101,9 @@ export interface WorkOrderDetail extends WorkOrder {
   files: OrderFile[];
   events: OrderEvent[];
   overlaps: MaterialOverlap[];
+  machines: OrderMachine[];
+  machine_overlaps: MachineOverlap[];
+  external_items: ExternalItem[];
   can_decide: boolean;
 }
 
@@ -108,6 +112,7 @@ export interface FinishInput {
   exitTime: string;
   priceMode: 'amount' | 'pending';
   price?: number;
+  externalItems?: ExternalItem[];
 }
 
 export interface ReopenInput { reason: string; scheduledDate: string }
@@ -158,6 +163,7 @@ export interface WorkOrderInput {
   companyNote?: string;
   groupId: string | null;
   materials: { productId: string; quantity: number }[];
+  machineIds: string[];
 }
 
 export interface WorkOrderFilters {

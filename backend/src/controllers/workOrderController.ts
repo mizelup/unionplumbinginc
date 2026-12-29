@@ -59,7 +59,7 @@ export const workOrderController = {
 
   async addFile(req: Request, res: Response) {
     if (!req.file) throw new AppError('Selecciona un archivo', 400);
-    res.status(201).json({ order: await workOrderService.addFile(req.params.id, req.file.buffer, req.user!) });
+    res.status(201).json({ order: await workOrderService.addFile(req.params.id, req.file, req.user!) });
   },
 
   async removeFile(req: Request, res: Response) {
@@ -68,11 +68,15 @@ export const workOrderController = {
 
   async addAfterFile(req: Request, res: Response) {
     if (!req.file) throw new AppError('Selecciona un archivo', 400);
-    res.status(201).json({ order: await workOrderService.addAfterFile(req.params.id, req.file.buffer, req.user!) });
+    res.status(201).json({ order: await workOrderService.addAfterFile(req.params.id, req.file, req.user!) });
   },
 
   async removeAfterFile(req: Request, res: Response) {
     res.json({ order: await workOrderService.removeAfterFile(req.params.id, req.params.fileId, req.user!) });
+  },
+
+    async machineCheck(req: Request, res: Response) {
+    res.json({ overlaps: await workOrderService.machineCheck(req.body) });
   },
 
     async materialCheck(req: Request, res: Response) {

@@ -26,11 +26,11 @@ export const geoController = {
   async trafficTile(req: Request, res: Response) {
     const t = tileParamsSchema.safeParse(req.params);
     if (!t.success) throw new AppError('Mosaico inválido', 400);
-    const png = await trafficService.tile(t.data);
+    const { png, cacheControl } = await trafficService.tile(t.data);
     res
       .set({
         'Content-Type': 'image/png',
-        'Cache-Control': 'private, max-age=120',
+        'Cache-Control': cacheControl,
         // helmet bloquea por defecto que otro origen (el frontend) use esta imagen
         'Cross-Origin-Resource-Policy': 'cross-origin',
       })

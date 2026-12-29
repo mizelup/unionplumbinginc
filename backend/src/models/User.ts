@@ -51,9 +51,11 @@ export const UserModel = {
   async registerFailedLogin(id: string, maxAttempts: number, lockMinutes: number) {
     await pool.query(
       `UPDATE users SET
-         failed_login_attempts = failed_login_attempts + 1,
-         locked_until = CASE WHEN failed_login_attempts + 1 >= $2
-                             THEN now() + make_interval(mins => $3) ELSE locked_until END
+         -- si el bloqueo anterior ya venció, se empieza a contar de nuevo
+         failed_login_attempts = CASE WHEN locked_until <= now() THEN 1 ELSE failed_login_attempts + 1 END,
+         locked_until = CASE WHEN locked_until <= now() THEN NULL
+                             WHEN failed_login_attempts + 1 >= $2 THEN now() + make_interval(mins => $3)
+                             ELSE locked_until END
        WHERE id = $1`,
       [id, maxAttempts, lockMinutes],
     );

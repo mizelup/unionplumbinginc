@@ -1,0 +1,166 @@
+/* Rastreo de camiones */
+.tracking-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 1rem; align-items: start; }
+.tracking-map__tools > .btn { margin-left: auto; }
+.tracking-map .route-map { height: min(65vh, 620px); min-height: 340px; }
+.tracking-map__tools { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
+@media (max-width: 1000px) {
+  .tracking-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .tracking-map .route-map { height: 50vh; }
+}
+
+/* Panel derecho: separador entre "Activos" y "Sin turno activo" + quitar hueco del <ul> vacío */
+.tracking-grid > .panel:last-child .panel__title:not(:first-child) {
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--border, #e2e8f0);
+}
+.tracking-list:empty {
+  display: none;
+  margin: 0;
+}
+
+/* Tarjetas de camiones activos */
+.tracking-list { list-style: none; margin: 0.85rem 0 0; padding: 0; display: grid; gap: 0.65rem; }
+.tracking-list > li {
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.tracking-list > li:hover {
+  border-color: var(--blue-400, #60a5fa);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+.tracking-list > li.active { border-color: var(--blue-600, #2563eb); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
+.tracking-list__main { display: grid; gap: 0.2rem; width: 100%; padding: 0.75rem 0.9rem; border: 0; background: transparent; color: inherit; font: inherit; font-size: 0.9rem; text-align: left; cursor: pointer; transition: background 0.15s ease; }
+.tracking-list__main:hover:not(:disabled) { background: var(--blue-50, #eff6ff); }
+.tracking-list__main:disabled { cursor: default; }
+.tracking-list__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.tracking-list__foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.9rem; background: #f8fafc; border-top: 1px solid var(--border, #e2e8f0); font-size: 0.82rem; }
+.tracking-list__foot .btn { margin-left: auto; padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+
+/* Tarjetas de "Sin turno activo" */
+.tracking-idle {
+  list-style: none;
+  margin: 0.8rem -2px 0;
+  padding: 2px;
+  display: grid;
+  gap: 0.5rem;
+  max-height: 460px;
+  overflow-y: auto;
+}
+.tracking-idle li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.68rem 0.85rem;
+  background: #f8fafc;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+  font-size: 0.88rem;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.tracking-idle li:hover {
+  background: var(--blue-50, #eff6ff);
+  border-color: var(--blue-400, #60a5fa);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  transform: translateY(-1px);
+}
+.tracking-idle li:has(a:focus-visible) {
+  outline: 2px solid var(--blue-600, #2563eb);
+  outline-offset: 2px;
+}
+
+/* Nombre del camión + punto gris (toda la tarjeta es clicable gracias a ::after) */
+.tracking-idle a {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #0f172a;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tracking-idle a:focus-visible { outline: none; }
+.tracking-idle a::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.2);
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+.tracking-idle a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+.tracking-idle li:hover a { color: var(--blue-600, #2563eb); }
+.tracking-idle li:hover a::before {
+  background: var(--blue-600, #2563eb);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
+/* Pastilla del encargado */
+.tracking-idle .cell-sub {
+  max-width: 55%;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--border, #e2e8f0);
+  color: var(--text-muted, #64748b);
+  font-size: 0.76rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.tracking-idle li:hover .cell-sub {
+  border-color: #bfdbfe;
+  color: #1e40af;
+}
+
+/* Flecha derecha */
+.tracking-idle li::after {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-top: 1.75px solid #94a3b8;
+  border-right: 1.75px solid #94a3b8;
+  transform: rotate(45deg);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.tracking-idle li:hover::after {
+  border-color: var(--blue-600, #2563eb);
+  transform: translateX(2px) rotate(45deg);
+}
+
+/* Marcador: número del camión */
+.truck-pin { display: grid; place-items: center; width: 34px; height: 34px; border: 3px solid #fff; border-radius: 50%; background: var(--blue-600); color: #fff; font-size: 0.85rem; font-weight: 700; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.4); }
+.truck-pin--off { background: var(--text-muted); }
+.truck-pin--active { outline: 3px solid var(--blue-400); }
+
+.share-consent { display: grid; gap: 0.5rem; margin: 0.8rem 0; }
+.share-consent p { margin: 0; }
+.share-consent__truck { display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; font-weight: 600; }
+.share-consent__truck select { padding: 0.45rem 0.7rem; border: 1px solid var(--border-strong); border-radius: 10px; background: #fff; font: inherit; }
+.shift-active { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-top: 0.8rem; }
+
+/* Aviso fijo mientras se comparte la ubicación */
+.sharing-bar { position: sticky; top: 0; z-index: 9; display: flex; align-items: center; gap: 0.7rem; padding: 0.55rem 1rem; background: var(--success-bg); color: #166534; font-size: 0.88rem; }
+.sharing-bar__text { flex: 1; min-width: 0; }
+.sharing-bar small { display: block; color: #991b1b; }
+.sharing-bar .btn { padding: 0.35rem 0.7rem; }
+.live-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--success); animation: live-pulse 1.6s infinite; }
+@keyframes live-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+@media (max-width: 900px) { .sharing-bar { top: 60px; } }
