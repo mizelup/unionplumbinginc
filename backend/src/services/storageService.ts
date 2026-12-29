@@ -1,4 +1,7 @@
 import crypto from 'crypto';
+import { createReadStream } from 'fs';
+import { open } from 'fs/promises';
+import type { Readable } from 'stream';
 import { supabase } from '../config/storage';
 import { env } from '../config/env';
 import { AppError } from '../utils/AppError';
@@ -32,11 +35,21 @@ function detectVideoMime(buf: Buffer): string | null {
   return null;
 }
 
-async function put(file: Buffer, folder: string, mime: string) {
+async function readHead(path: string) {
+  const f = await open(path);
+  try {
+    const { buffer, bytesRead } = await f.read(Buffer.alloc(64), 0, 64, 0);
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await f.close();
+  }
+}
+
+async function put(file: Buffer | Readable, folder: string, mime: string) {
   const path = `${folder}/${crypto.randomUUID()}.${EXTENSIONS[mime]}`;
   const { error } = await supabase.storage
     .from(env.SUPABASE_BUCKET)
-    .upload(path, file, { contentType: mime, upsert: false });
+    .upload(path, file, { contentType: mime, upsert: false, duplex: 'half' });
   if (error) {
     console.error('Error subiendo archivo:', error);
     throw new AppError('No se pudo subir el archivo', 502);
@@ -52,14 +65,16 @@ export const storageService = {
   },
 
   // Imágenes (máx. 4 MB) o videos (el límite de 50 MB lo aplica multer)
-  async uploadMedia(file: Buffer, folder: string) {
-    const image = detectImageMime(file);
+  // El archivo se envía desde el disco, sin cargarlo entero en memoria
+  async uploadMedia(file: { path: string; size: number }, folder: string) {
+    const head = await readHead(file.path);
+    const image = detectImageMime(head);
     if (image) {
-      if (file.length > MAX_IMAGE) throw new AppError('Las imágenes no pueden superar los 4 MB', 400);
-      return { path: await put(file, folder, image), kind: 'image' as const, mime: image };
+      if (file.size > MAX_IMAGE) throw new AppError('Las imágenes no pueden superar los 4 MB', 400);
+      return { path: await put(createReadStream(file.path), folder, image), kind: 'image' as const, mime: image };
     }
-    const video = detectVideoMime(file);
-    if (video) return { path: await put(file, folder, video), kind: 'video' as const, mime: video };
+    const video = detectVideoMime(head);
+    if (video) return { path: await put(createReadStream(file.path), folder, video), kind: 'video' as const, mime: video };
     throw new AppError('Formato no permitido. Imágenes JPG, PNG, WEBP o videos MP4, MOV, WEBM', 400);
   },
 

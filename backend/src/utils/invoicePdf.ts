@@ -45,7 +45,7 @@ const fmtDay = (s: string | null) =>
 const fmtDateTime = (d: Date | string | null) =>
   d ? new Date(d).toLocaleString('es', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
 
-const LOGO = path.resolve(process.cwd(), 'assets', 'logooo.jpg');
+const LOGO = path.resolve(process.cwd(), 'assets', 'logooo.jpeg');
 
 export function buildInvoicePdf(d: InvoicePdfData): PDFKit.PDFDocument {
   const doc = new PDFDocument({

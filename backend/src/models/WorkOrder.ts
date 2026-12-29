@@ -3,6 +3,7 @@ import { pool, withTransaction } from '../config/db';
 import { escapeLike } from '../utils/sql';
 import { InvoiceSync } from './Invoice';
 import { reconcileStock } from './StockReservation';
+import { ExternalItemModel, OrderMachineModel, type ExternalItem } from './OrderResources';
 
 export const ORDER_COLUMNS = [
   'name', 'description', 'service_mode', 'customer_id', 'sub_company', 'sub_phone', 'sub_by', 'sub_address',
@@ -318,7 +319,7 @@ export const WorkOrderModel = {
     return Number(rows[0].count);
   },
 
-  async create(d: OrderData, materials: MaterialLine[], userId: string) {
+  async create(d: OrderData, materials: MaterialLine[], userId: string, machineIds: string[] = []) {
     return withTransaction(async (c) => {
       const cols = ORDER_COLUMNS.join(', ');
       const marks = ORDER_COLUMNS.map((_, i) => `$${i + 1}`).join(', ');
@@ -327,16 +328,18 @@ export const WorkOrderModel = {
         [...ORDER_COLUMNS.map((k) => d[k]), userId],
       );
       await replaceMaterials(c, rows[0].id, materials);
-        await reconcileStock(c, rows[0].id);
+      await OrderMachineModel.replace(c, rows[0].id, machineIds);
+      await reconcileStock(c, rows[0].id);
       return rows[0].id;
     });
   },
 
-  async update(id: string, d: OrderData, materials: MaterialLine[]) {
+  async update(id: string, d: OrderData, materials: MaterialLine[], machineIds: string[] = []) {
     await withTransaction(async (c) => {
       const sets = ORDER_COLUMNS.map((k, i) => `${k} = $${i + 2}`).join(', ');
       await c.query(`UPDATE work_orders SET ${sets} WHERE id = $1`, [id, ...ORDER_COLUMNS.map((k) => d[k])]);
       await replaceMaterials(c, id, materials);
+      await OrderMachineModel.replace(c, id, machineIds);
     });
   },
 
@@ -378,7 +381,7 @@ export const WorkOrderModel = {
     });
   },
 
-  async finish(id: string, d: FinishData, userId: string) {
+  async finish(id: string, d: FinishData, userId: string, externalItems: ExternalItem[] = []) {
     return withTransaction(async (c) => {
       const { rowCount } = await c.query(
         `UPDATE work_orders
@@ -397,8 +400,9 @@ export const WorkOrderModel = {
       await c.query(
         `INSERT INTO work_order_events (order_id, kind, from_status, to_status, data, created_by)
          VALUES ($1::uuid, 'finish', 'in_progress', 'finished', $2::jsonb, $3::uuid)`,
-        [id, JSON.stringify({ entry_time: d.entryTime, exit_time: d.exitTime, price: d.price, price_pending: d.pending }), userId],
+        [id, JSON.stringify({ entry_time: d.entryTime, exit_time: d.exitTime, price: d.price, price_pending: d.pending, external_items: externalItems.length }), userId],
       );
+      await ExternalItemModel.replace(c, id, externalItems);
       await InvoiceSync.onFinish(c, id);
       return true;
     });
@@ -499,6 +503,7 @@ export const WorkOrderModel = {
           [id, followUpId],
           
         );
+        await OrderMachineModel.copy(c, id, followUpId);
         await reconcileStock(c, followUpId);
       }
 

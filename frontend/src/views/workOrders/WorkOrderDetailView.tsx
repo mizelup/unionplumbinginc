@@ -24,6 +24,7 @@ import type { OrderEvent, OrderMark, OrderStatus } from '../../types/workOrder';
 import { FinishModal } from './FinishModal';
 import { ReopenModal } from './ReopenModal';
 import { MaterialOverlapNotice } from './MaterialOverlapNotice';
+import { MachineOverlapNotice } from './MachineOverlapNotice';
 
 function KV({ label, children }: { label: string; children: ReactNode }) {
   return <div><dt>{label}</dt><dd>{children || '—'}</dd></div>;
@@ -199,6 +200,7 @@ export default function WorkOrderDetailView() {
       )}
 
            <MaterialOverlapNotice overlaps={o.overlaps} />
+      <MachineOverlapNotice overlaps={o.machine_overlaps} />
 
 
       <div className="detail-grid">
@@ -317,6 +319,45 @@ export default function WorkOrderDetailView() {
               </div>
             )}
           </section>
+
+          <section className="panel">
+            <h3 className="panel__title" style={{ marginBottom: '1rem' }}>Maquinaria ({o.machines.length})</h3>
+            {o.machines.length === 0 ? <p className="cell-sub">Sin maquinaria asignada.</p> : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr><th>Máquina</th><th>Código</th><th>Serie</th></tr></thead>
+                  <tbody>
+                    {o.machines.map((m) => (
+                      <tr key={m.machine_id}>
+                        <td className="cell-main">{m.name}</td><td>{m.code}</td><td>{m.serial ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {o.external_items.length > 0 && (
+            <section className="panel">
+              <h3 className="panel__title" style={{ marginBottom: '1rem' }}>Usado fuera de inventario ({o.external_items.length})</h3>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr><th>Tipo</th><th>Nombre</th><th>Cantidad</th><th>De dónde salió</th></tr></thead>
+                  <tbody>
+                    {o.external_items.map((x, i) => (
+                      <tr key={x.id ?? i}>
+                        <td>{x.kind === 'machine' ? 'Maquinaria' : 'Material'}</td>
+                        <td className="cell-main">{x.name}</td>
+                        <td><span className="qty-pill">{x.quantity}</span></td>
+                        <td>{x.origin}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           <section className="panel">
             <h3 className="panel__title" style={{ marginBottom: '1rem' }}>Imágenes y videos ({beforeFiles.length})</h3>
@@ -530,7 +571,7 @@ export default function WorkOrderDetailView() {
           }}
         />
       )}
-       {showTrip && o.route_plan && <TripModal plan={o.route_plan} onClose={() => setShowTrip(false)} />}
+       {showTrip && o.route_plan && <TripModal plan={o.route_plan} orderId={o.id} onClose={() => setShowTrip(false)} />}
        {showMap && <RouteFinderModal destination={o.customer_address ?? o.sub_address ?? ''} onClose={() => setShowMap(false)} />}
     </>
   );

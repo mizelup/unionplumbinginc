@@ -12,6 +12,8 @@ import workOrderRoutes from './workOrderRoutes';
 import invoiceRoutes from './invoiceRoutes';
 import profileRoutes from './profileRoutes';
 import geoRoutes from './geoRoutes';
+import machineRoutes from './machineRoutes';
+import trackingRoutes from './trackingRoutes';
 
 const router = Router();
 
@@ -28,5 +30,7 @@ router.use('/work-orders', workOrderRoutes);
 router.use('/invoices', invoiceRoutes);
 router.use('/profile', profileRoutes);
 router.use('/geo', geoRoutes);
+router.use('/machines', machineRoutes);
+router.use('/tracking', trackingRoutes);
 
 export default router;

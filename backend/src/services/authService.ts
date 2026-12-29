@@ -31,7 +31,8 @@ async function issueSession(user: UserRow, meta: RequestMeta) {
 
 export const authService = {
   async login(email: string, password: string, meta: RequestMeta) {
-    const invalid = new AppError('Credenciales inválidas', 401);
+    // Un solo mensaje para todo: no revela si el correo existe ni si la cuenta está bloqueada
+    const invalid = new AppError('Credenciales inválidas. Tras 5 intentos fallidos la cuenta se bloquea 15 minutos.', 401);
     const user = await UserModel.findByEmail(email);
 
     if (!user || !user.is_active) {
@@ -39,7 +40,8 @@ export const authService = {
       throw invalid;
     }
     if (user.locked_until && user.locked_until > new Date()) {
-      throw new AppError('Cuenta bloqueada temporalmente. Intenta más tarde.', 429);
+      await bcrypt.compare(password, DUMMY_HASH);
+      throw invalid;
     }
     const ok = await bcrypt.compare(password, user.password_hash);
     if (!ok) {
@@ -54,7 +56,7 @@ export const authService = {
     const stored = await RefreshTokenModel.findByHash(hashToken(rawToken));
     if (!stored) throw new AppError('Sesión inválida', 401);
 
-    if (stored.revoked_at) {
+    if (stored.revoked_at && !stored.just_rotated) {
       // token reutilizado: posible robo, se cierran todas las sesiones
       await RefreshTokenModel.revokeAllForUser(stored.user_id);
       throw new AppError('Sesión inválida', 401);
@@ -64,7 +66,7 @@ export const authService = {
     const user = await UserModel.findById(stored.user_id);
     if (!user || !user.is_active) throw new AppError('Sesión inválida', 401);
 
-    await RefreshTokenModel.revoke(stored.id); // rotación
+    await RefreshTokenModel.rotate(stored.id);
     return issueSession(user, meta);
   },
 

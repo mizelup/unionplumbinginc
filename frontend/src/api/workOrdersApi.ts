@@ -1,3 +1,4 @@
+import type { MachineOverlap } from '../types/machine';
 import { http } from './httpClient';
 import type {
   DecisionInput, FinishInput, OrderMark, ReopenInput, WorkOrderDetail, WorkOrderFilters, WorkOrderInput, WorkOrderPage,MaterialOverlap
@@ -56,6 +57,9 @@ export const workOrdersApi = {
     materialCheck: (data: {
     groupId: string; scheduledDate: string; excludeId?: string; materials: { productId: string; quantity: number }[];
   }) => http.post<{ overlaps: MaterialOverlap[] }>('/work-orders/material-check', data).then((r) => r.overlaps),
+
+  machineCheck: (data: { groupId: string | null; scheduledDate: string; excludeId?: string; machineIds: string[] }) =>
+    http.post<{ overlaps: MachineOverlap[] }>('/work-orders/machine-check', data).then((r) => r.overlaps),
 
   // Respuesta del cliente a un estimado
   decide: (id: string, data: DecisionInput) =>

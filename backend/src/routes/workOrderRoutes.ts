@@ -6,7 +6,7 @@ import { uploadMedia } from '../middlewares/upload';
 import { validateBody, validateParams, validateQuery } from '../middlewares/validate';
 import { idFileParamSchema, idParamSchema,  } from '../validators/commonValidators';
 import {
-  decisionSchema, finishSchema, groupAssignSchema, marksSchema, reopenSchema, workOrderQuerySchema, workOrderSchema, materialCheckSchema, calendarQuerySchema
+  decisionSchema, finishSchema, groupAssignSchema, marksSchema, reopenSchema, workOrderQuerySchema, workOrderSchema, materialCheckSchema, machineCheckSchema, calendarQuerySchema
 } from '../validators/workOrderValidators';
 
 const router = Router();
@@ -37,6 +37,7 @@ router.delete('/:id/after-files/:fileId', validateParams(idFileParamSchema), wor
 // Respuesta del cliente a un estimado
 router.post('/:id/estimate-decision', validateParams(idParamSchema), validateBody(decisionSchema), workOrderController.decide);
 router.post('/material-check', editors, validateBody(materialCheckSchema), workOrderController.materialCheck);
+router.post('/machine-check', editors, validateBody(machineCheckSchema), workOrderController.machineCheck);
 
 router.delete('/:id', authorize('admin'), validateParams(idParamSchema), workOrderController.archive);
 

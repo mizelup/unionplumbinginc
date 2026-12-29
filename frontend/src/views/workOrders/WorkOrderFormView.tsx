@@ -23,6 +23,9 @@ import type {
 } from '../../types/workOrder';
 import { CustomerPicker, type PickedCustomer } from './CustomerPicker';
 import { MaterialsPicker, type MaterialLine } from './MaterialsPicker';
+import { MachinesPicker, type MachineLine } from './MachinesPicker';
+import { MachineOverlapNotice } from './MachineOverlapNotice';
+import type { MachineOverlap } from '../../types/machine';
 
 const MAX_FILES = 10;
 const MAX_IMAGE = 4 * 1024 * 1024;
@@ -109,6 +112,9 @@ function OrderForm({ order }: { order?: WorkOrderDetail }) {
       productId: m.product_id, code: m.code, name: m.name, imageUrl: m.image_url, stock: m.stock, quantity: String(m.quantity),
     })) ?? [],
   );
+  const [machines, setMachines] = useState<MachineLine[]>(
+    order?.machines.map((m) => ({ machineId: m.machine_id, code: m.code, name: m.name })) ?? [],
+  );
   const [existing, setExisting] = useState(order?.files.filter((f) => f.phase === 'before') ?? []);
   const [removeIds, setRemoveIds] = useState<string[]>([]);
   const [newFiles, setNewFiles] = useState<File[]>([]);
@@ -133,6 +139,22 @@ function OrderForm({ order }: { order?: WorkOrderDetail }) {
     return () => { cancelled = true; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f.groupId, f.scheduledDate, materialsKey, order?.id]);
+
+  // Aviso en vivo: ¿esta maquinaria ya va en otra orden ese día (de este grupo o de otro)?
+  const [machineOverlaps, setMachineOverlaps] = useState<MachineOverlap[]>([]);
+  const machinesKey = machines.map((m) => m.machineId).join(',');
+  useEffect(() => {
+    if (!f.scheduledDate || machines.length === 0) { setMachineOverlaps([]); return; }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      workOrdersApi
+        .machineCheck({ groupId: f.groupId || null, scheduledDate: f.scheduledDate, excludeId: order?.id, machineIds: machines.map((m) => m.machineId) })
+        .then((r) => { if (!cancelled) setMachineOverlaps(r); })
+        .catch(() => { if (!cancelled) setMachineOverlaps([]); });
+    }, 400);
+    return () => { cancelled = true; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [f.groupId, f.scheduledDate, machinesKey, order?.id]);
 
   const normal = f.serviceMode === 'normal';
   const totalFiles = existing.length + newFiles.length;
@@ -191,6 +213,7 @@ function OrderForm({ order }: { order?: WorkOrderDetail }) {
       companyNote: orUndef(f.companyNote),
       groupId: f.groupId || null,
       materials: materials.map((m) => ({ productId: m.productId, quantity: Number(m.quantity) })),
+      machineIds: machines.map((m) => m.machineId),
     };
 
     let saved: WorkOrderDetail;
@@ -372,9 +395,9 @@ function OrderForm({ order }: { order?: WorkOrderDetail }) {
               serviceType={f.serviceType} plumbingType={f.plumbingType}
               emptyLabel="Sin asignar (pendiente de agendar)"
             />
-              {overlaps.length > 0 && (
+              {(overlaps.length > 0 || machineOverlaps.length > 0) && (
               <p className="group-select__warn">
-                <TriangleAlert size={15} /> Este grupo ya lleva material repetido ese día. Revisa la sección Materiales.
+                <TriangleAlert size={15} /> Hay material o maquinaria repetida ese día. Revisa las secciones Materiales y Maquinaria.
               </p>
             )}
           </div>
@@ -383,6 +406,11 @@ function OrderForm({ order }: { order?: WorkOrderDetail }) {
                 <Section title="Materiales a utilizar">
           <MaterialsPicker lines={materials} onChange={setMaterials} />
           <MaterialOverlapNotice overlaps={overlaps} newTab />
+        </Section>
+
+        <Section title="Maquinaria a utilizar">
+          <MachinesPicker lines={machines} onChange={setMachines} />
+          <MachineOverlapNotice overlaps={machineOverlaps} newTab />
         </Section>
         
         <Section title={`Imágenes y videos (${totalFiles}/${MAX_FILES})`}>

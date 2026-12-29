@@ -1,0 +1,96 @@
+/* Maquinaria: selector en la orden, aviso de repetidos y "fuera de inventario" */
+.machine-pick__tag { margin-left: auto; }
+.picker__item--disabled { opacity: 0.55; }
+.overlap-box--machine { margin-top: 0.75rem; }
+.overlap-box .overlap-same { color: var(--danger, #b42318); font-weight: 600; }
+
+.external-box {
+  border: 1px dashed var(--border, #d0d5dd);
+  border-radius: 10px;
+  padding: 0.9rem;
+  margin-bottom: 1rem;
+  background: var(--surface-2, #f8fafc);
+}
+.external-row {
+  display: grid;
+  grid-template-columns: 120px 1fr 80px 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.external-row input, .external-row select { min-width: 0; }
+@media (max-width: 720px) {
+  .external-row { grid-template-columns: 1fr 1fr; }
+}
+
+/* --- Agregado: estilo redondeado y layout en 2 líneas solo dentro del modal --- */
+.mshell__body .external-box .external-row {
+  display: grid;
+  grid-template-columns: 115px minmax(0, 1fr) 72px auto;
+  grid-template-areas:
+    "kind name qty remove"
+    "origin origin origin origin";
+  gap: 0.6rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border, #d0d5dd);
+}
+
+.mshell__body .external-box .external-row:last-of-type {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0.5rem;
+}
+
+.mshell__body .external-box .external-row > :nth-child(1) { grid-area: kind; }
+.mshell__body .external-box .external-row > :nth-child(2) { grid-area: name; }
+.mshell__body .external-box .external-row > :nth-child(3) { grid-area: qty; }
+.mshell__body .external-box .external-row > :nth-child(4) { grid-area: origin; }
+.mshell__body .external-box .external-row > :nth-child(5) { grid-area: remove; }
+
+.mshell__body .external-box .external-row input,
+.mshell__body .external-box .external-row select {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 0.85rem;
+  font: inherit;
+  font-size: 0.92rem;
+  color: var(--text, #101828);
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #d0d5dd);
+  border-radius: 10px;
+  box-sizing: border-box;
+  box-shadow: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mshell__body .external-box .external-row input::placeholder {
+  color: var(--muted, #667085);
+}
+
+.mshell__body .external-box .external-row input:focus,
+.mshell__body .external-box .external-row select:focus {
+  outline: none;
+  border-color: var(--primary, #2563eb);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.mshell__body .external-box .external-row .icon-btn {
+  height: 42px;
+  width: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 480px) {
+  .mshell__body .external-box .external-row {
+    grid-template-columns: 1fr 80px auto;
+    grid-template-areas:
+      "kind qty remove"
+      "name name name"
+      "origin origin origin";
+  }
+}

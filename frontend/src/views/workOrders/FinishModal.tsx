@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { Paperclip, X } from 'lucide-react';
+import { Paperclip, Plus, X } from 'lucide-react';
 import { Segmented } from '../../components/ui/Segmented';
 import { workOrdersApi } from '../../api/workOrdersApi';
 import { ApiError } from '../../api/httpClient';
 import { checkFiles, MAX_FILES } from '../../utils/files';
 import type { WorkOrderDetail } from '../../types/workOrder';
+import '../../styles/machinery.css';
 import { ModalShell } from './ModalShell';
 
 interface Props {
@@ -13,6 +14,9 @@ interface Props {
   onDone: (notice: string) => void;
 }
 
+interface ExtRow { kind: 'material' | 'machine'; name: string; quantity: string; origin: string }
+const emptyRow = (): ExtRow => ({ kind: 'material', name: '', quantity: '1', origin: '' });
+
 export function FinishModal({ order, onClose, onDone }: Props) {
   const existingAfter = order.files.filter((f) => f.phase === 'after').length;
   const [entry, setEntry] = useState(order.start_time ?? '');
@@ -20,6 +24,8 @@ export function FinishModal({ order, onClose, onDone }: Props) {
   const [mode, setMode] = useState<'amount' | 'pending'>('amount');
   const [price, setPrice] = useState('');
   const [files, setFiles] = useState<File[]>([]);
+  const [usedExternal, setUsedExternal] = useState(false);
+  const [ext, setExt] = useState<ExtRow[]>([emptyRow()]);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -40,9 +46,20 @@ export function FinishModal({ order, onClose, onDone }: Props) {
       if (price.trim() === '' || !Number.isFinite(amount) || amount < 0) return setErrors(['Indica un precio válido']);
     }
 
+    let externalItems: { kind: 'material' | 'machine'; name: string; quantity: number; origin: string }[] = [];
+    if (usedExternal) {
+      for (const r of ext) {
+        const q = Number(r.quantity);
+        if (r.name.trim().length < 2) return setErrors(['Indica qué material o maquinaria se usó']);
+        if (!Number.isInteger(q) || q < 1) return setErrors(['La cantidad debe ser un entero mayor a 0']);
+        if (r.origin.trim().length < 2) return setErrors(['Indica de dónde salió cada material o maquinaria (tienda o lugar)']);
+      }
+      externalItems = ext.map((r) => ({ kind: r.kind, name: r.name.trim(), quantity: Number(r.quantity), origin: r.origin.trim() }));
+    }
+
     setBusy(true);
     try {
-      await workOrdersApi.finish(order.id, { entryTime: entry, exitTime: exit, priceMode: mode, price: amount });
+      await workOrdersApi.finish(order.id, { entryTime: entry, exitTime: exit, priceMode: mode, price: amount, externalItems });
     } catch (err) {
       setErrors(err instanceof ApiError ? [err.message, ...Object.values(err.errors ?? {}).flat()] : ['Error inesperado']);
       setBusy(false);
@@ -94,6 +111,45 @@ export function FinishModal({ order, onClose, onDone }: Props) {
           <p className="cell-sub">
             Es un estimado: su precio no cuenta en las ganancias y, al finalizar, quedará esperando la respuesta del cliente.
           </p>
+        )}
+
+        <div className="field">
+          <label className="check">
+            <input type="checkbox" checked={usedExternal} onChange={(e) => setUsedExternal(e.target.checked)} />
+            Se usaron materiales o maquinaria que no están en el inventario
+          </label>
+        </div>
+        {usedExternal && (
+          <div className="external-box">
+            {ext.map((r, i) => (
+              <div key={i} className="external-row">
+                <select value={r.kind} aria-label="Tipo" onChange={(e) => setExt((p) => p.map((x, k) => (k === i ? { ...x, kind: e.target.value as ExtRow['kind'] } : x)))}>
+                  <option value="material">Material</option>
+                  <option value="machine">Maquinaria</option>
+                </select>
+                <input
+                  placeholder="¿Qué se usó?" value={r.name} maxLength={150}
+                  onChange={(e) => setExt((p) => p.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))}
+                />
+                <input
+                  type="number" min={1} step={1} value={r.quantity} aria-label="Cantidad"
+                  onChange={(e) => setExt((p) => p.map((x, k) => (k === i ? { ...x, quantity: e.target.value } : x)))}
+                />
+                <input
+                  placeholder="¿De dónde salió? (tienda o lugar)" value={r.origin} maxLength={200}
+                  onChange={(e) => setExt((p) => p.map((x, k) => (k === i ? { ...x, origin: e.target.value } : x)))}
+                />
+                <button type="button" className="icon-btn" aria-label="Quitar" disabled={ext.length === 1} onClick={() => setExt((p) => p.filter((_, k) => k !== i))}>
+                  <X size={15} />
+                </button>
+              </div>
+            ))}
+            {ext.length < 30 && (
+              <button type="button" className="btn btn--ghost" onClick={() => setExt((p) => [...p, emptyRow()])}>
+                <Plus size={15} /> Agregar otro
+              </button>
+            )}
+          </div>
         )}
 
         <div className="field">

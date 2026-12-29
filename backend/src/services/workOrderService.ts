@@ -3,10 +3,12 @@ import {
   WorkOrderModel, type FilePhase, type OrderData, type OrderFilters, type OverlapRow, type WorkOrderRow,
 } from '../models/WorkOrder';
 import { CustomerModel } from '../models/Customer';
+import { MachineModel } from '../models/Machine';
+import { ExternalItemModel, OrderMachineModel } from '../models/OrderResources';
 import { WorkGroupModel } from '../models/WorkGroup';
 import type { Role } from '../models/User';
 import type {
-  DecisionInput, FinishInput, MaterialCheckInput, ReopenInput, WorkOrderInput,
+  DecisionInput, FinishInput, MachineCheckInput, MaterialCheckInput, ReopenInput, WorkOrderInput,
 } from '../validators/workOrderValidators';
 import { storageService } from './storageService';
 
@@ -100,14 +102,38 @@ async function assertRefs(i: WorkOrderInput, currentCustomerId?: string | null) 
   if (ids.length && (await WorkOrderModel.activeProductCount(ids)) !== ids.length) {
     throw new AppError('Algún material no existe o está archivado', 400);
   }
+  if (i.machineIds.length) {
+    const found = await MachineModel.check(i.machineIds);
+    if (found.length !== i.machineIds.length) throw new AppError('Alguna máquina no existe o está archivada', 400);
+    const broken = found.filter((m) => m.status === 'maintenance');
+    if (broken.length) {
+      throw new AppError(`En mantenimiento, no se puede asignar: ${broken.map((m) => m.name).join(', ')}`, 409);
+    }
+  }
 }
 
-async function addFileTo(id: string, file: Buffer, phase: FilePhase, folder: string, userId: string) {
+function groupMachineOverlaps(rows: Awaited<ReturnType<typeof OrderMachineModel.overlapsOf>>) {
+  const map = new Map<string, {
+    machine_id: string; code: string; name: string;
+    orders: { id: string; number: number; name: string; group_name: string | null; same_group: boolean }[];
+  }>();
+  for (const r of rows) {
+    const e = map.get(r.machine_id) ?? { machine_id: r.machine_id, code: r.code, name: r.name, orders: [] };
+    e.orders.push({ id: r.order_id, number: r.number, name: r.order_name, group_name: r.group_name, same_group: r.same_group });
+    map.set(r.machine_id, e);
+  }
+  return [...map.values()];
+}
+
+// Archivo temporal en disco (ver middlewares/upload.ts)
+type TempFile = { path: string; size: number };
+
+async function addFileTo(id: string, file: TempFile, phase: FilePhase, folder: string, userId: string) {
   if ((await WorkOrderModel.countFiles(id, phase)) >= MAX_FILES) {
     throw new AppError(`Máximo ${MAX_FILES} archivos por sección`, 409);
   }
   const uploaded = await storageService.uploadMedia(file, folder);
-  await WorkOrderModel.addFile(id, { ...uploaded, size: file.length }, phase, userId);
+  await WorkOrderModel.addFile(id, { ...uploaded, size: file.size }, phase, userId);
 }
 
 async function removeFileFrom(id: string, fileId: string, phase: FilePhase) {
@@ -150,7 +176,7 @@ export const workOrderService = {
     const row = await WorkOrderModel.findById(id, scopeOf(actor));
     if (!row) throw new AppError('Orden no encontrada', 404);
 
-    const [materials, files, events, overlapRows, operable] = await Promise.all([
+    const [materials, files, events, overlapRows, operable, machines, machineOverlapRows, externalItems] = await Promise.all([
       WorkOrderModel.materials(id),
       WorkOrderModel.files(id),
       WorkOrderModel.events(id),
@@ -158,6 +184,9 @@ export const workOrderService = {
         ? WorkOrderModel.overlaps(id, row.group_id, row.scheduled_date)
         : Promise.resolve([] as OverlapRow[]),
       canOperate(row, actor),
+      OrderMachineModel.forOrder(id),
+      OrderMachineModel.overlapsOf(id, row.scheduled_date, row.group_id),
+      ExternalItemModel.forOrder(id),
     ]);
     const urls = await storageService.signedUrls([
       ...files.map((f) => f.path),
@@ -174,6 +203,9 @@ export const workOrderService = {
       files: files.map((f) => ({ id: f.id, kind: f.kind, mime: f.mime, phase: f.phase, url: urls.get(f.path) ?? null })),
       events,
       overlaps: groupOverlaps(overlapRows),
+      machines,
+      machine_overlaps: groupMachineOverlaps(machineOverlapRows),
+      external_items: externalItems,
     };
   },
 
@@ -186,9 +218,18 @@ export const workOrderService = {
     return groupOverlaps(rows, new Map(input.materials.map((m) => [m.productId, m.quantity])));
   },
 
+  // Aviso en vivo: ¿la misma máquina está en otra orden ese día? (de este grupo o de otro)
+  async machineCheck(input: MachineCheckInput) {
+    if (!input.machineIds.length) return [];
+    const rows = await OrderMachineModel.overlapsFor(
+      input.scheduledDate, input.machineIds, input.excludeId ?? null, input.groupId ?? null,
+    );
+    return groupMachineOverlaps(rows);
+  },
+
   async create(input: WorkOrderInput, actor: Actor) {
     await assertRefs(input);
-    const id = await WorkOrderModel.create(toData(input), input.materials, actor.id);
+    const id = await WorkOrderModel.create(toData(input), input.materials, actor.id, input.machineIds);
     return workOrderService.get(id, actor);
   },
 
@@ -197,7 +238,7 @@ export const workOrderService = {
     if (!current) throw new AppError('Orden no encontrada', 404);
     if (current.status === 'finished') throw new AppError('Una orden finalizada no se puede editar', 409);
     await assertRefs(input, current.customer_id);
-    await WorkOrderModel.update(id, toData(input), input.materials);
+    await WorkOrderModel.update(id, toData(input), input.materials, input.machineIds);
     return workOrderService.get(id, actor);
   },
 
@@ -254,6 +295,7 @@ export const workOrderService = {
         pending: input.priceMode === 'pending',
       },
       actor.id,
+      input.externalItems.map((e) => ({ kind: e.kind, name: e.name.trim(), quantity: e.quantity, origin: e.origin.trim() })),
     );
     if (!ok) throw new AppError('El estado de la orden cambió. Recárgala e inténtalo de nuevo', 409);
     return workOrderService.get(id, actor);
@@ -306,7 +348,7 @@ export const workOrderService = {
   },
 
   // ── Archivos: "antes" (admin/bodega) y "después" (encargado del grupo) ──────
-  async addFile(id: string, file: Buffer, actor: Actor) {
+  async addFile(id: string, file: TempFile, actor: Actor) {
     if (!(await WorkOrderModel.findById(id))) throw new AppError('Orden no encontrada', 404);
     await addFileTo(id, file, 'before', `work-orders/${id}`, actor.id);
     return workOrderService.get(id, actor);
@@ -317,7 +359,7 @@ export const workOrderService = {
     return workOrderService.get(id, actor);
   },
 
-  async addAfterFile(id: string, file: Buffer, actor: Actor) {
+  async addAfterFile(id: string, file: TempFile, actor: Actor) {
     const order = await loadOperable(id, actor);
     if (order.status !== 'in_progress' && order.status !== 'finished') {
       throw new AppError('Las fotos del después se agregan cuando el trabajo está en progreso o finalizado', 409);
